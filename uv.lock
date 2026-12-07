@@ -255,6 +255,8 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "pydantic" },
+    { name = "pyserial" },
+    { name = "pysolarmanv5" },
     { name = "pyyaml" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -268,6 +270,7 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "ruff" },
+    { name = "types-pyserial" },
     { name = "types-pyyaml" },
 ]
 
@@ -275,6 +278,8 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "pydantic", specifier = ">=2.8" },
+    { name = "pyserial", specifier = ">=3.5" },
+    { name = "pysolarmanv5", specifier = ">=3.0.6" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
@@ -288,6 +293,7 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=0.24" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.6" },
+    { name = "types-pyserial", specifier = ">=3.5.0.20261206" },
     { name = "types-pyyaml", specifier = ">=6.0" },
 ]
 
@@ -853,6 +859,27 @@ wheels = [
 ]
 
 [[package]]
+name = "pyserial"
+version = "3.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/7d/ae3f0a63f41e4d2f6cb66a5b57197850f919f59e558159a4dd3a818f5082/pyserial-3.5.tar.gz", hash = "sha256:3c77e014170dfffbd816e6ffc205e9842efb10be9f58ec16d3e8675b4925cddb", size = 159125, upload-time = "2020-11-23T03:59:15.045Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl", hash = "sha256:c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0", size = 90585, upload-time = "2020-11-23T03:59:13.41Z" },
+]
+
+[[package]]
+name = "pysolarmanv5"
+version = "3.0.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "umodbus" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/84/f6/8140c8e6c3fef744c40039c8ef255ee4ca73c84100abed876e252c4fd5a8/pysolarmanv5-3.0.6.tar.gz", hash = "sha256:ec3c6c03ec47bd0ee811f32ee4da272a28cc53141ab1113b5dbec55834c8afb5", size = 14628, upload-time = "2024-12-11T23:06:24.148Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b4/b5/53474eb876dfe9af0750ad63cf240439d863404e301ae13a52b0afbb3eb4/pysolarmanv5-3.0.6-py3-none-any.whl", hash = "sha256:9e38e47914c5b8bf44166dd74056040ec041b1d7c44ff2ce94ec192eeae9fc5d", size = 15000, upload-time = "2024-12-11T23:06:21.76Z" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1028,6 +1055,15 @@ wheels = [
 ]
 
 [[package]]
+name = "types-pyserial"
+version = "3.5.0.20261206"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7a/95/101267def0bcd5d486274c6ec26a03e2c4c484e3b7e5a6b34cf35f63cae8/types_pyserial-3.5.0.20261206.tar.gz", hash = "sha256:5297466bdf54df12b205f917e8c61e011b9c7acd74430285852a7adc2caa2cf7", size = 21475, upload-time = "2026-12-06T09:35:53.182Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/c1/2abbc1538a9aca77a1b42457e2f0dfa14b10d6c6d468cdf6b7e8830a26ce/types_pyserial-3.5.0.20261206-py3-none-any.whl", hash = "sha256:0c40f4aef6c9c47d6a0490b53c485f536ad5e9b4cca0c72fd5fe77d7111fb9d0", size = 25402, upload-time = "2026-12-06T09:35:52.437Z" },
+]
+
+[[package]]
 name = "types-pyyaml"
 version = "6.0.12.20261206"
 source = { registry = "https://pypi.org/simple" }
@@ -1055,6 +1091,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ff/50/0195198eb1d75bab716bb0a813abea4cc394bfa17a92a189f021a34859af/typing_inspection-0.4.5.tar.gz", hash = "sha256:7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7", size = 81194, upload-time = "2026-11-04T14:13:23.774Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl", hash = "sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39", size = 14874, upload-time = "2026-11-04T14:13:22.616Z" },
+]
+
+[[package]]
+name = "umodbus"
+version = "1.0.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyserial" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c1/13/5eb635dd6ab67fedcfe5147209135a737d33c1220fdf4ad735a224a8a684/uModbus-1.0.4.tar.gz", hash = "sha256:26bbbeff02d6d8a3e29bb0f9d9044c672d55fc1687afe4297a2f7d68175103a7", size = 19423, upload-time = "2020-08-27T20:21:53.162Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/b9/664b226d34cc5154dfd0f92ccfaa6cb03dd3d2f77951c0d67eedb74ace5b/uModbus-1.0.4-py2.py3-none-any.whl", hash = "sha256:aab3e61488d8bef638466687b360192ddf046a23b61a9ba3734b4f48d31efe16", size = 31500, upload-time = "2020-08-27T20:21:50.207Z" },
 ]
 
 [[package]]

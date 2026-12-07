@@ -1,0 +1,89 @@
+"""Source Linky : lecture de la TIC sur un port série (clé USB TIC)."""
+
+import asyncio
+import logging
+from collections.abc import Callable
+from contextlib import suppress
+from typing import Protocol
+
+import serial
+
+from energiezh.adapters.tic.handler import TicStreamHandler
+from energiezh.adapters.tic.protocol import BAUDRATE, TicMode
+from energiezh.domain.clock import Clock, utcnow
+from energiezh.domain.events import SourceState
+from energiezh.ports.source import Publisher
+
+log = logging.getLogger(__name__)
+
+
+class SerialPort(Protocol):
+    def read(self, size: int = 1) -> bytes: ...
+    def close(self) -> None: ...
+
+
+type PortOpener = Callable[[], SerialPort]
+
+
+def serial_opener(device: str, mode: TicMode) -> PortOpener:
+    """Ouvre le port série au format TIC : 7 bits, parité paire, 1 bit de stop."""
+
+    def open_port() -> SerialPort:
+        return serial.Serial(
+            device,
+            baudrate=BAUDRATE[mode],
+            bytesize=serial.SEVENBITS,
+            parity=serial.PARITY_EVEN,
+            stopbits=serial.STOPBITS_ONE,
+            timeout=1,
+        )
+
+    return open_port
+
+
+class TicSerialSource:
+    """Lit la TIC en continu ; se reconnecte seule si le port disparaît (LNK-04)."""
+
+    def __init__(
+        self,
+        opener: PortOpener,
+        *,
+        name: str = "linky",
+        retry_delay_s: float = 5.0,
+        no_frame_timeout_s: float = 10.0,
+        clock: Clock = utcnow,
+    ) -> None:
+        self.name = name
+        self._opener = opener
+        self._retry_delay_s = retry_delay_s
+        self._no_frame_timeout_s = no_frame_timeout_s
+        self._clock = clock
+
+    async def run(self, publisher: Publisher) -> None:
+        handler = TicStreamHandler(self.name, publisher, self._clock)
+        while True:
+            try:
+                port = await asyncio.to_thread(self._opener)
+            except OSError as exc:  # serial.SerialException hérite d'OSError
+                handler.set_state(SourceState.ERROR, f"port série indisponible ({exc})")
+                await asyncio.sleep(self._retry_delay_s)
+                continue
+            log.info("Port série TIC ouvert")
+            try:
+                await self._read_loop(port, handler)
+            except OSError as exc:
+                handler.set_state(SourceState.ERROR, f"lecture interrompue ({exc})")
+            finally:
+                with suppress(OSError):
+                    port.close()
+            await asyncio.sleep(self._retry_delay_s)
+
+    async def _read_loop(self, port: SerialPort, handler: TicStreamHandler) -> None:
+        loop = asyncio.get_running_loop()
+        last_frame = loop.time()
+        while True:
+            data = await asyncio.to_thread(port.read, 512)
+            if handler.feed(data):
+                last_frame = loop.time()
+            elif loop.time() - last_frame > self._no_frame_timeout_s:
+                handler.set_state(SourceState.ERROR, "aucune trame reçue (câble TIC ?)")

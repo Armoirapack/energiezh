@@ -49,3 +49,32 @@ def test_fichier_incorrect(tmp_path: Path, contenu: str, message: str) -> None:
 def test_fichier_introuvable(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="introuvable"):
         load_config(tmp_path / "absent.yaml")
+
+
+@pytest.mark.spec("DEY-03")
+def test_intervalle_deye_minimum_30_s(tmp_path: Path) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text("deye:\n  host: x\n  logger_serial: 1\n  poll_interval_s: 10\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="poll_interval_s"):
+        load_config(f)
+
+
+def test_sources_configurees(tmp_path: Path) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text(
+        "linky:\n  source: serial\n  serial_port: COM3\n"
+        "deye:\n  host: 192.0.2.1\n  logger_serial: 1234567890\n",
+        encoding="utf-8",
+    )
+    cfg = load_config(f)
+    assert cfg.linky is not None
+    assert cfg.linky.serial_port == "COM3"
+    assert cfg.deye is not None
+    assert cfg.deye.poll_interval_s == 60
+
+
+def test_la_configuration_d_exemple_est_valide() -> None:
+    example = Path(__file__).parents[2] / "deploy" / "energiezh.example.yaml"
+    cfg = load_config(example)
+    assert cfg.linky is not None
+    assert cfg.deye is not None

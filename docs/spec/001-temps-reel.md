@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Brouillon | 2026-12-07 | 0.1.0 |
+| Implémentée — en attente de validation sur le vrai Linky (clé TIC) | 2026-12-07 | 0.1.0 |
 
 ## Objectif
 
@@ -24,7 +24,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | `EAIT` | Index énergie active injectée totale | Wh | `energy_export_total` |
 | `URMS1` | Tension efficace phase 1 | V | `voltage` |
 | `IRMS1` | Courant efficace phase 1 | A | `current` |
-| `LTARF` | Libellé du tarif en cours | — | (état) |
+| `LTARF` | Libellé du tarif en cours | — | (reporté à l'étape 2) |
 | `ADSC` | Adresse du compteur | — | (identifiant, jamais affiché ni journalisé en clair) |
 
 - ⚠️ La TIC donne une puissance **apparente** (VA), pas active (W). Elle sert pour l'affichage. Les bilans énergétiques (étape 2) utilisent les index en Wh, qui sont exacts.
@@ -44,7 +44,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | 0x0049 | Tension réseau | × 0,1 V | `grid_voltage` |
 | 0x004F | Fréquence réseau | × 0,01 Hz | `grid_frequency` |
 | 0x0056–0x0057 | Puissance AC (32 bits, mot faible d'abord) | × 0,1 W | `power_ac` |
-| 0x005A | Température | **à confirmer** (`(brut−1000)/10` donne 138 °C, donc faux) | `temperature` |
+| 0x005A | Température | (brut − 1000) / 100 °C (2220 → 12,2 °C, vérifié le 2026-12-07) | `temperature` |
 | 0x006D–0x0074 | Tension / courant PV1 à PV4 | × 0,1 V / × 0,1 A | `pvN_voltage`, `pvN_current` |
 
 - **La nuit, l'onduleur et son module WiFi s'éteignent.** C'est un état normal (production = 0 W), pas une panne.
@@ -58,9 +58,9 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 |---|---|
 | LNK-01 | Une trame TIC standard est décodée ; la somme de contrôle de chaque ligne est vérifiée. Une ligne invalide est ignorée et comptabilisée, sans faire échouer la trame. |
 | LNK-02 | Une trame TIC historique est décodée (sans données d'injection). |
-| LNK-03 | Les champs du tableau ci-dessus sont publiés sous forme de `Measurement` typées sur le bus. |
-| LNK-04 | Si le port série disparaît (clé débranchée), la lecture reprend seule dès son retour, sans redémarrer l'application. |
-| LNK-05 | Le simulateur TIC produit des trames valides selon un scénario choisi dans la configuration. |
+| LNK-03 | Les champs numériques du tableau ci-dessus sont publiés sous forme de `Measurement` typées sur le bus. En mode historique : `PAPP` → `power_import`, `IINST` → `current`, somme des index (`BASE`, `HCHC`, `HCHP`…) → `energy_import_total`. |
+| LNK-04 | Si le port série disparaît (clé débranchée), la source passe en « erreur » et la lecture reprend seule dès son retour, sans redémarrer l'application. Si le port est ouvert mais qu'aucune trame n'arrive pendant 10 s (câble TIC débranché), la source passe en « erreur ». |
+| LNK-05 | Le simulateur TIC produit des trames valides selon un scénario choisi dans la configuration (`nuit`, `jour`, `injection`, `cycle`). Ses trames passent par le même décodage que le port série. L'interface signale clairement que les données sont simulées. |
 | LNK-06 | L'identifiant du compteur (`ADSC`) n'apparaît jamais en clair dans les journaux ni dans l'API. |
 
 ### Deye (DEY)
@@ -80,6 +80,32 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | WEB-03 | La page se met à jour sans rechargement (WebSocket), moins de 3 s après la réception d'une mesure. |
 | WEB-04 | Une donnée de plus de 2 minutes (TIC) ou 3 minutes (Deye) est signalée « périmée ». |
 | WEB-05 | `GET /api/live` renvoie en JSON la dernière valeur de chaque métrique, avec son horodatage. |
+
+## Architecture
+
+- Sources : `TicSerialSource` / `TicSimulatorSource` (`adapters/tic/`), `DeyeSource` (`adapters/deye/`). Elles publient des `Measurement` et des `SourceStatus` (ok / veille / erreur) sur l'`EventBus`.
+- `LiveState` (`core/live.py`) garde la dernière valeur de chaque métrique et calcule l'état périmé et la consommation de la maison.
+- Web (`adapters/web/`) : `GET /api/live`, WebSocket `/ws/live`, page `/`.
+- Assemblage selon la configuration : `bootstrap.py`.
+
+## Configuration
+
+```yaml
+linky:
+  source: simulator      # simulator | serial
+  scenario: cycle        # simulateur : nuit | jour | injection | cycle
+  serial_port: /dev/ttyTIC
+  mode: standard         # standard | historique
+deye:
+  host: 192.168.x.x
+  logger_serial: 1234567890
+  poll_interval_s: 60    # minimum 30
+```
+
+## Tests
+
+- Les critères WEB-02 (couleur) et WEB-04 (affichage « périmé ») reposent en partie sur le JavaScript de la page. Seule la logique serveur (`stale`, `house_consumption`) est testée automatiquement ; le rendu se vérifie à la main.
+- Les réponses du Deye viennent d'une lecture réelle enregistrée : `tests/fixtures/deye_registers_2026-12-07.json`.
 
 ## Hors périmètre
 

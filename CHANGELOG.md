@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 ## [Non publié]
 
 ### Ajouté
+- **Temps réel (spec 001)** : page web mise à jour en direct par WebSocket. Elle affiche le soutirage, l'injection, la production solaire et la consommation estimée de la maison, avec une alerte verte quand on injecte.
+- Source Linky : décodage TIC des modes standard et historique (sommes de contrôle vérifiées), lecture sur port série avec reconnexion automatique, simulateur de compteur.
+- Source onduleur Deye : lecture locale par le protocole Solarman V5 ; état « veille » la nuit.
+- API `GET /api/live`, bus d'événements interne, état de chaque source (ok / veille / erreur).
 - Socle du projet : structure ports et adaptateurs, configuration YAML validée, endpoint `/health`.
 - Outillage : uv, ruff, mypy strict, pytest avec couverture, pre-commit.
 - CI GitHub Actions (Linux, macOS, Windows) et construction de l'image Docker arm64.

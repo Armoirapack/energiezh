@@ -9,6 +9,8 @@ dependencies = [
   "uvicorn[standard]>=0.30",
   "pydantic>=2.8",
   "pyyaml>=6.0",
+  "pyserial>=3.5",
+  "pysolarmanv5>=3.0.6",
 ]
 
 [project.scripts]
@@ -24,6 +26,7 @@ dev = [
   "types-PyYAML>=6.0",
   "pre-commit>=3.8",
   "httpx2>=2.18.1",
+  "types-pyserial>=3.5.0.20261206",
 ]
 
 [build-system]
@@ -51,6 +54,10 @@ python_version = "3.12"
 packages = ["energiezh", "tests"]
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pysolarmanv5", "pysolarmanv5.*"]
+ignore_missing_imports = true
 
 # --- Tests ---------------------------------------------------------------
 [tool.pytest.ini_options]

@@ -6,7 +6,7 @@ Le cerveau de gestion énergétique de la maison. L'application tourne sur un Ra
 
 ## État
 
-🚧 **Étape 0 : socle.** Structure, outillage, CI, specs. Voir la [feuille de route](docs/spec/000-vision.md#feuille-de-route).
+🚧 **Étape 1 : temps réel.** Production Deye réelle et Linky (simulé en attendant la clé TIC), affichés en direct. Voir la [feuille de route](docs/spec/000-vision.md#feuille-de-route).
 
 ## Démarrage rapide
 
@@ -21,9 +21,11 @@ curl http://127.0.0.1:8000/health
 Avec un fichier de configuration :
 
 ```sh
-cp deploy/energiezh.example.yaml energiezh.yaml   # ignoré par git
+cp deploy/energiezh.example.yaml energiezh.yaml   # ignoré par git ; y mettre l'IP et le n° de série du Deye
 uv run energiezh --config energiezh.yaml
 ```
+
+Puis ouvrir http://127.0.0.1:8000 : la page se met à jour toute seule.
 
 ## Développement
 

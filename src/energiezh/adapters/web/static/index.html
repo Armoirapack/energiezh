@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>energiezh — temps réel</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>energiezh</h1>
+    <span id="connection" class="pill pill--muted" role="status">connexion…</span>
+  </header>
+
+  <main>
+    <section id="hero" class="hero hero--wait" aria-live="polite">
+      <p id="hero-title" class="hero__title">En attente des données…</p>
+      <p id="hero-hint" class="hero__hint"></p>
+    </section>
+
+    <section class="cards" aria-label="Puissances instantanées">
+      <article class="card card--solar">
+        <h2>Production solaire</h2>
+        <p class="card__value"><span id="v-production">—</span> <small>W</small></p>
+      </article>
+      <article class="card card--house">
+        <h2>Consommation maison</h2>
+        <p class="card__value"><span id="v-house">—</span> <small>≈ W</small></p>
+      </article>
+      <article class="card card--import">
+        <h2>Soutirage réseau</h2>
+        <p class="card__value"><span id="v-import">—</span> <small>VA</small></p>
+      </article>
+      <article class="card card--export">
+        <h2>Injection réseau</h2>
+        <p class="card__value"><span id="v-export">—</span> <small>VA</small></p>
+      </article>
+    </section>
+
+    <section class="details">
+      <article class="panel">
+        <header class="panel__head"><h2>Compteur Linky</h2><span id="s-linky" class="pill pill--muted">—</span></header>
+        <dl id="d-linky"></dl>
+      </article>
+      <article class="panel">
+        <header class="panel__head"><h2>Onduleur Deye</h2><span id="s-deye" class="pill pill--muted">—</span></header>
+        <dl id="d-deye"></dl>
+      </article>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span id="updated">—</span>
+    · Les puissances du Linky sont apparentes (VA) ; la consommation maison est une estimation.
+  </footer>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

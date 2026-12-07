@@ -11,6 +11,7 @@ import uvicorn
 
 from energiezh import __version__
 from energiezh.adapters.web.app import create_app
+from energiezh.bootstrap import build_runtime
 from energiezh.core.config import ConfigError, load_config
 
 ENV_CONFIG = "ENERGIEZH_CONFIG"
@@ -40,7 +41,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         level=config.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     uvicorn.run(
-        create_app(config),
+        create_app(config, build_runtime(config)),
         host=config.web.host,
         port=config.web.port,
         log_level=config.log_level.lower(),

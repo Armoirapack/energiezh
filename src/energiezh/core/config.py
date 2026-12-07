@@ -23,9 +23,27 @@ class WebConfig(_Strict):
     port: int = Field(default=8000, ge=1, le=65535)
 
 
+class LinkyConfig(_Strict):
+    source: Literal["simulator", "serial"] = "simulator"
+    serial_port: str = "/dev/ttyTIC"
+    mode: Literal["standard", "historique"] = "standard"
+    scenario: Literal["nuit", "jour", "injection", "cycle"] = "cycle"
+    interval_s: float = Field(default=2.0, gt=0)  # simulateur uniquement
+
+
+class DeyeConfig(_Strict):
+    host: str
+    logger_serial: int = Field(gt=0, description="n° de série du module WiFi (pas de l'onduleur)")
+    port: int = Field(default=8899, ge=1, le=65535)
+    poll_interval_s: float = Field(default=60.0, ge=30.0)  # DEY-03
+    timeout_s: float = Field(default=10.0, gt=0)
+
+
 class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
     web: WebConfig = WebConfig()
+    linky: LinkyConfig | None = None
+    deye: DeyeConfig | None = None
 
 
 def load_config(path: Path | None) -> AppConfig:
