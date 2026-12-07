@@ -11,8 +11,8 @@ services:
       - ./data:/data
     environment:
       TZ: Europe/Paris
-    # Étape 1 : clé USB TIC
+    # Liaison TIC du Linky : PiTInfo -> /dev/ttyAMA0 ; clé USB -> /dev/ttyTIC (règle udev)
     # devices:
-    #   - /dev/ttyTIC:/dev/ttyTIC
+    #   - /dev/ttyAMA0:/dev/ttyAMA0
     # group_add:
     #   - dialout

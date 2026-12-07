@@ -12,9 +12,9 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 
 | Élément | Détail |
 |---|---|
-| Compteur | Linky, lu par sa sortie TIC avec une clé USB (mode standard requis pour l'injection) |
+| Compteur | Linky, lu par sa sortie TIC avec une carte PiTInfo sur le GPIO du Pi (mode standard requis pour l'injection) |
 | Onduleur | Micro-onduleur Deye SUN-M200G4-EU-Q0 (2 kW, 4 panneaux), module WiFi Solarman intégré |
-| Serveur | Raspberry Pi, connecté en WiFi au réseau domestique |
+| Serveur | Raspberry Pi 3 Model B+, connecté en WiFi au réseau domestique |
 | Client | Navigateur (poste de travail), puis iPhone (PWA + notifications) |
 
 ## Cas d'usage

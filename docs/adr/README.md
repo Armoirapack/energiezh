@@ -8,3 +8,4 @@ Une décision structurante = un fichier `NNNN-titre.md`, jamais modifié sur le 
 | [0002](0002-architecture-ports-adaptateurs.md) | Architecture ports et adaptateurs avec bus d'événements | Acceptée |
 | [0003](0003-deploiement-docker-ghcr.md) | Déploiement Docker sur le Pi, images sur GHCR, mise à jour tirée par le Pi | Acceptée |
 | [0004](0004-deye-solarman-local.md) | Lecture locale de l'onduleur Deye par Solarman V5 | Acceptée |
+| [0005](0005-pitinfo.md) | Lecture TIC par une carte PiTInfo sur le GPIO du Pi 3 B+ | Acceptée |
