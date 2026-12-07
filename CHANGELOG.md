@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+### Corrigé
+- Port série du Raspberry Pi : réouverture automatique quand il reste bloqué sur des octets nuls après un changement de vitesse (`tic-dump` en mode `auto` échouait une fois sur trois environ).
+
 ### Ajouté
 - **Temps réel (spec 001)** : page web mise à jour en direct par WebSocket. Elle affiche le soutirage, l'injection, la production solaire et la consommation estimée de la maison, avec une alerte verte quand on injecte.
 - Source Linky : décodage TIC des modes standard et historique (sommes de contrôle vérifiées), lecture sur port série avec reconnexion automatique, simulateur de compteur.

@@ -13,6 +13,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 ### Linky — TIC
 
 - Lecture par une carte **PiTInfo** sur le port série du Pi 3 B+ (`/dev/serial0`, soit `/dev/ttyAMA0` avec le Bluetooth désactivé). Une clé USB TIC reste possible (`/dev/ttyTIC` sur le Pi, `/dev/cu.usbserial-*` sur Mac, `COMx` sous Windows), sans changement de code.
+- **Constat du 2026-12-07 : le compteur de l'installation est en mode historique.** Réception propre avec le PiTInfo (0 % d'erreur sur 200 lignes). En attendant le passage en standard, pas de données d'injection.
 - **Mode standard** (9600 bauds, 7E1) requis pour l'injection. Le mode historique (1200 bauds, 7E1) est décodé, mais il ne fournit pas l'injection.
 - Champs utilisés (mode standard) :
 
@@ -59,7 +60,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | LNK-01 | Une trame TIC standard est décodée ; la somme de contrôle de chaque ligne est vérifiée. Une ligne invalide est ignorée et comptabilisée, sans faire échouer la trame. |
 | LNK-02 | Une trame TIC historique est décodée (sans données d'injection). |
 | LNK-03 | Les champs numériques du tableau ci-dessus sont publiés sous forme de `Measurement` typées sur le bus. En mode historique : `PAPP` → `power_import`, `IINST` → `current`, somme des index (`BASE`, `HCHC`, `HCHP`…) → `energy_import_total`. |
-| LNK-04 | Si le port série disparaît (clé débranchée), la source passe en « erreur » et la lecture reprend seule dès son retour, sans redémarrer l'application. Si le port est ouvert mais qu'aucune trame n'arrive pendant 10 s (câble TIC débranché), la source passe en « erreur ». |
+| LNK-04 | À l'ouverture, si le port ne renvoie que des octets nuls (port PL011 du Pi resté à l'ancienne vitesse), il est rouvert, jusqu'à 3 essais. Si le port série disparaît (clé débranchée), la source passe en « erreur » et la lecture reprend seule dès son retour, sans redémarrer l'application. Si le port est ouvert mais qu'aucune trame n'arrive pendant 10 s (câble TIC débranché), la source passe en « erreur ». |
 | LNK-05 | Le simulateur TIC produit des trames valides selon un scénario choisi dans la configuration (`nuit`, `jour`, `injection`, `cycle`). Ses trames passent par le même décodage que le port série. L'interface signale clairement que les données sont simulées. |
 | LNK-06 | Les identifiants du compteur (`ADSC`, `ADCO`, `PRM`) n'apparaissent jamais en clair dans les journaux, l'API, la sortie de `tic-dump` ni dans les enregistrements de trames. |
 | LNK-07 | `energiezh tic-dump --port <port>` affiche les trames reçues. En mode `auto`, il essaie le mode standard puis l'historique. Il conclut par un bilan : mode détecté, injection disponible ou non, taux de lignes en erreur, pistes en l'absence de trame. Avec `--record`, il enregistre les trames anonymisées. |

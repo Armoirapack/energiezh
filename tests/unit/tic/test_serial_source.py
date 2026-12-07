@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import random
+from typing import ClassVar
 
 import pytest
 
@@ -98,14 +99,66 @@ async def test_identifiant_compteur_jamais_journalise_ni_publie(
     assert all(adsc not in repr(e) for e in out.events)
 
 
-def test_ouverture_du_port_au_format_tic(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, object] = {}
-    monkeypatch.setattr(
-        "energiezh.adapters.tic.serial_source.serial.Serial",
-        lambda device, **kw: captured.update(device=device, **kw),
-    )
-    serial_opener("/dev/ttyTIC", TicMode.HISTORIQUE)()
-    assert captured["device"] == "/dev/ttyTIC"
-    assert captured["baudrate"] == 1200
-    assert captured["bytesize"] == 7
-    assert captured["parity"] == "E"
+class FakeSerial:
+    """Simule serial.Serial ; ``probes`` : données renvoyées par la 1re lecture de
+    chaque ouverture successive."""
+
+    probes: ClassVar[list[bytes]] = []
+    opened: ClassVar[list["FakeSerial"]] = []
+
+    def __init__(self, device: str, **kwargs: object) -> None:
+        self.device = device
+        self.kwargs = kwargs
+        self.flushed = False
+        self.closed = False
+        self.probe = FakeSerial.probes.pop(0) if FakeSerial.probes else b""
+        FakeSerial.opened.append(self)
+
+    def reset_input_buffer(self) -> None:
+        self.flushed = True
+
+    def read(self, size: int = 1) -> bytes:
+        return self.probe[:size]
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.fixture
+def fake_serial(monkeypatch: pytest.MonkeyPatch) -> type[FakeSerial]:
+    monkeypatch.setattr("energiezh.adapters.tic.serial_source.serial.Serial", FakeSerial)
+    monkeypatch.setattr("energiezh.adapters.tic.serial_source.SETTLE_DELAY_S", 0)
+    FakeSerial.probes = []
+    FakeSerial.opened = []
+    return FakeSerial
+
+
+def test_ouverture_du_port_au_format_tic(fake_serial: type[FakeSerial]) -> None:
+    fake_serial.probes = [b"\x02\nPAPP 00420 *\r"]
+    port = serial_opener("/dev/ttyTIC", TicMode.HISTORIQUE)()
+    assert isinstance(port, FakeSerial)
+    assert port.device == "/dev/ttyTIC"
+    assert port.kwargs["baudrate"] == 1200
+    assert port.kwargs["bytesize"] == 7
+    assert port.kwargs["parity"] == "E"
+    assert port.flushed
+    assert len(fake_serial.opened) == 1
+
+
+@pytest.mark.spec("LNK-04")
+def test_port_bloque_sur_des_zeros_est_rouvert(fake_serial: type[FakeSerial]) -> None:
+    fake_serial.probes = [b"\x00" * 32, b"\x00" * 32, b"\x02\nPAPP"]
+    port = serial_opener("/dev/serial0", TicMode.HISTORIQUE)()
+    assert len(fake_serial.opened) == 3
+    assert fake_serial.opened[0].closed
+    assert fake_serial.opened[1].closed
+    assert port is fake_serial.opened[2]
+
+
+def test_abandon_apres_trois_essais(fake_serial: type[FakeSerial]) -> None:
+    # Vrais zéros (mauvaise vitesse) : on rend quand même le port au 3e essai.
+    fake_serial.probes = [b"\x00" * 32] * 5
+    port = serial_opener("/dev/serial0", TicMode.STANDARD)()
+    assert len(fake_serial.opened) == 3
+    assert port is fake_serial.opened[2]
+    assert not fake_serial.opened[2].closed
