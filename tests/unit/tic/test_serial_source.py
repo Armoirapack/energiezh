@@ -5,7 +5,7 @@ from typing import ClassVar
 
 import pytest
 
-from energiezh.adapters.tic.protocol import TicMode
+from energiezh.adapters.tic.protocol import TicGroup, TicMode, encode_frame
 from energiezh.adapters.tic.serial_source import SerialPort, TicSerialSource, serial_opener
 from energiezh.adapters.tic.simulator import Scenario, TicSimulator
 from energiezh.domain.events import SourceState
@@ -38,9 +38,11 @@ class FakeOpener:
     def __init__(self, ports: list[FakePort | OSError]) -> None:
         self.ports = ports
         self.calls = 0
+        self.modes: list[TicMode] = []
 
-    def __call__(self) -> SerialPort:
+    def __call__(self, mode: TicMode) -> SerialPort:
         self.calls += 1
+        self.modes.append(mode)
         item = self.ports.pop(0) if self.ports else FakePort([], fail_when_empty=False)
         if isinstance(item, OSError):
             raise item
@@ -69,6 +71,55 @@ async def test_reconnexion_automatique_apres_debranchement() -> None:
     ]
     assert first.closed
     assert opener.calls >= 3
+
+
+HISTORIQUE_FRAME = encode_frame(
+    [TicGroup("ADCO", "000000000000"), TicGroup("PAPP", "00420"), TicGroup("BASE", "000001000")],
+    TicMode.HISTORIQUE,
+)
+
+
+@pytest.mark.spec("LNK-08")
+async def test_detection_du_mode_historique_sans_erreur_intermediaire() -> None:
+    opener = FakeOpener(
+        [
+            FakePort([b"\x00" * 64], fail_when_empty=False),  # standard : rien d'exploitable
+            FakePort([HISTORIQUE_FRAME] * 3, fail_when_empty=False),  # historique : OK
+        ]
+    )
+    out = Collector()
+    source = TicSerialSource(opener, retry_delay_s=0, no_frame_timeout_s=0.05)
+    task = asyncio.create_task(source.run(out))
+    await wait_until(lambda: len(out.measurements) > 0)
+    task.cancel()
+    assert opener.modes[:2] == [TicMode.STANDARD, TicMode.HISTORIQUE]
+    assert [(s.state, s.detail) for s in out.statuses] == [(SourceState.OK, "mode historique")]
+
+
+@pytest.mark.spec("LNK-08")
+async def test_bascule_historique_vers_standard() -> None:
+    # Le compteur passe en standard pendant que l'application tourne.
+    standard = FakePort([FRAME], fail_when_empty=False)
+    opener = FakeOpener(
+        [
+            FakePort([HISTORIQUE_FRAME], fail_when_empty=False),  # mode historique : OK
+            standard,  # silence en historique -> essai du standard
+        ]
+    )
+    out = Collector()
+    source = TicSerialSource(
+        opener, [TicMode.HISTORIQUE, TicMode.STANDARD], retry_delay_s=0, no_frame_timeout_s=0.05
+    )
+    task = asyncio.create_task(source.run(out))
+    await wait_until(lambda: len(out.statuses) >= 2)
+    task.cancel()
+    assert [s.detail for s in out.statuses[:2]] == ["mode historique", "mode standard"]
+    assert SourceState.ERROR not in states(out)[:2]
+
+
+def test_au_moins_un_mode() -> None:
+    with pytest.raises(ValueError, match="mode"):
+        TicSerialSource(FakeOpener([]), [])
 
 
 @pytest.mark.spec("LNK-04")

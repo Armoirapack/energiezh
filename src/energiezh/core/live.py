@@ -67,11 +67,20 @@ class LiveState:
         """Consommation maison = soutirage + production - injection.
 
         Mélange VA (Linky) et W (onduleur) : approximation acceptable pour l'affichage.
+        Sans mesure d'injection (Linky en mode historique) : si l'on soutire, on
+        n'injecte pas (injection = 0) ; si le soutirage est nul, la consommation
+        est inconnue (le surplus injecté n'est pas mesuré).
         """
         linky = values.get(self.linky_source, {})
-        prod = values.get(self.production_source, {})
-        parts = [linky.get(m.POWER_IMPORT), linky.get(m.POWER_EXPORT), prod.get(m.POWER_AC)]
-        if any(p is None or p.stale for p in parts):
+        imp = linky.get(m.POWER_IMPORT)
+        exp = linky.get(m.POWER_EXPORT)
+        ac = values.get(self.production_source, {}).get(m.POWER_AC)
+        if imp is None or imp.stale or ac is None or ac.stale:
             return None
-        imp, exp, ac = (p.value for p in parts if p is not None)
-        return max(imp + ac - exp, 0.0)
+        if exp is None or exp.stale:
+            if imp.value <= 0:
+                return None
+            exported = 0.0
+        else:
+            exported = exp.value
+        return max(imp.value + ac.value - exported, 0.0)

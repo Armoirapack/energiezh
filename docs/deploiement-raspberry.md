@@ -73,7 +73,45 @@ uv run energiezh tic-dump --port /dev/serial0 --duration 60 --record linky.tic
 
 L'application complète peut aussi tourner ainsi : copier `deploy/energiezh.example.yaml` en `energiezh.yaml`, y mettre `source: serial` et `serial_port: /dev/serial0`, puis lancer `uv run energiezh --config energiezh.yaml`.
 
-## 4. Installation définitive avec Docker
+## 4. Service permanent sans Docker (installation actuelle)
+
+En attendant la première image Docker publiée, l'application tourne comme un service système à partir du code copié.
+
+Sur le Pi :
+
+1. Créer le fichier de configuration `~/energiezh.yaml` : comme `deploy/energiezh.example.yaml`, avec `linky.source: serial`, `serial_port: /dev/serial0` et `mode: auto`.
+2. Installer les dépendances : `cd ~/energiezh-src && uv sync --no-dev --frozen`.
+3. Créer le service `/etc/systemd/system/energiezh.service` :
+
+```ini
+[Unit]
+Description=energiezh - gestion energetique de la maison
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=energie
+WorkingDirectory=/home/energie/energiezh-src
+ExecStart=/home/energie/energiezh-src/.venv/bin/energiezh --config /home/energie/energiezh.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+4. Activer et démarrer le service : `sudo systemctl daemon-reload && sudo systemctl enable --now energiezh`.
+
+Commandes utiles :
+- état du service : `systemctl status energiezh` ;
+- journal en direct : `journalctl -u energiezh -f` ;
+- redémarrer après une mise à jour du code (`rsync` depuis le poste de dev, puis `uv sync --no-dev --frozen` sur le Pi) : `sudo systemctl restart energiezh`.
+
+La page est accessible depuis le réseau domestique : **http://energiezh.local:8000**.
+
+## 4 bis. Installation définitive avec Docker
+
+Arrêter d'abord le service sans Docker : `sudo systemctl disable --now energiezh`.
 
 ```sh
 curl -fsSL https://get.docker.com | sh

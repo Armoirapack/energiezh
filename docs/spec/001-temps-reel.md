@@ -63,6 +63,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | LNK-04 | À l'ouverture, si le port ne renvoie que des octets nuls (port PL011 du Pi resté à l'ancienne vitesse), il est rouvert, jusqu'à 3 essais. Si le port série disparaît (clé débranchée), la source passe en « erreur » et la lecture reprend seule dès son retour, sans redémarrer l'application. Si le port est ouvert mais qu'aucune trame n'arrive pendant 10 s (câble TIC débranché), la source passe en « erreur ». |
 | LNK-05 | Le simulateur TIC produit des trames valides selon un scénario choisi dans la configuration (`nuit`, `jour`, `injection`, `cycle`). Ses trames passent par le même décodage que le port série. L'interface signale clairement que les données sont simulées. |
 | LNK-06 | Les identifiants du compteur (`ADSC`, `ADCO`, `PRM`) n'apparaissent jamais en clair dans les journaux, l'API, la sortie de `tic-dump` ni dans les enregistrements de trames. |
+| LNK-08 | Avec `mode: auto` (par défaut), la source essaie le mode standard puis l'historique, et garde celui qui donne des trames. Si le compteur change de mode pendant le fonctionnement, par exemple quand Enedis le passe en standard, la source bascule seule. L'état « erreur » n'est signalé qu'après avoir essayé tous les modes sans succès. L'état affiche le mode en cours (« mode historique » / « mode standard »). |
 | LNK-07 | `energiezh tic-dump --port <port>` affiche les trames reçues. En mode `auto`, il essaie le mode standard puis l'historique. Il conclut par un bilan : mode détecté, injection disponible ou non, taux de lignes en erreur, pistes en l'absence de trame. Avec `--record`, il enregistre les trames anonymisées. |
 
 ### Deye (DEY)
@@ -81,6 +82,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | WEB-02 | Un indicateur montre l'état : **vert** = injection, **rouge** = soutirage. |
 | WEB-03 | La page se met à jour sans rechargement (WebSocket), moins de 3 s après la réception d'une mesure. |
 | WEB-04 | Une donnée de plus de 2 minutes (TIC) ou 3 minutes (Deye) est signalée « périmée ». |
+| WEB-06 | Linky en mode historique (injection non mesurée) : la carte injection affiche « n/d » avec une explication. Si le soutirage est nul et que la production dépasse 50 W, le bandeau est vert : « Vous ne tirez rien du réseau », avec le surplus probablement injecté. La consommation de la maison vaut soutirage + production quand on soutire ; elle est inconnue quand le soutirage est nul. *Hypothèse à vérifier par une journée ensoleillée : en mode historique, `PAPP` vaut 0 quand on injecte.* |
 | WEB-05 | `GET /api/live` renvoie en JSON la dernière valeur de chaque métrique, avec son horodatage. |
 
 ## Architecture
@@ -97,7 +99,7 @@ linky:
   source: simulator      # simulator | serial
   scenario: cycle        # simulateur : nuit | jour | injection | cycle
   serial_port: /dev/ttyTIC
-  mode: standard         # standard | historique
+  mode: auto             # auto (détection) | standard | historique
 deye:
   host: 192.168.x.x
   logger_serial: 1234567890

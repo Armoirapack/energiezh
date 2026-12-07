@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from typing import Protocol
 
@@ -24,6 +24,7 @@ class SerialPort(Protocol):
 
 
 type PortOpener = Callable[[], SerialPort]
+type ModeOpener = Callable[[TicMode], SerialPort]
 
 # Ouverture : délai avant vidage du tampon, nombre d'essais, taille de l'échantillon de contrôle.
 SETTLE_DELAY_S = 0.3
@@ -71,48 +72,73 @@ def serial_opener(device: str, mode: TicMode) -> PortOpener:
 
 
 class TicSerialSource:
-    """Lit la TIC en continu ; se reconnecte seule si le port disparaît (LNK-04)."""
+    """Lit la TIC en continu.
+
+    - Se reconnecte seule si le port disparaît (LNK-04).
+    - Détection du mode (LNK-08) : avec plusieurs modes, si aucune trame n'arrive
+      pendant ``no_frame_timeout_s``, essaie le mode suivant. Le passage du compteur
+      de « historique » à « standard » par Enedis est ainsi pris en compte sans
+      intervention. L'erreur n'est signalée qu'après avoir essayé tous les modes.
+    """
 
     def __init__(
         self,
-        opener: PortOpener,
+        opener: ModeOpener,
+        modes: Sequence[TicMode] = (TicMode.STANDARD, TicMode.HISTORIQUE),
         *,
         name: str = "linky",
         retry_delay_s: float = 5.0,
         no_frame_timeout_s: float = 10.0,
         clock: Clock = utcnow,
     ) -> None:
+        if not modes:
+            raise ValueError("au moins un mode TIC est requis")
         self.name = name
         self._opener = opener
+        self._modes = tuple(modes)
         self._retry_delay_s = retry_delay_s
         self._no_frame_timeout_s = no_frame_timeout_s
         self._clock = clock
 
     async def run(self, publisher: Publisher) -> None:
         handler = TicStreamHandler(self.name, publisher, self._clock)
+        index = 0  # mode en cours d'essai
+        silent = 0  # nombre de modes essayés d'affilée sans recevoir de trame
         while True:
+            mode = self._modes[index]
             try:
-                port = await asyncio.to_thread(self._opener)
+                port = await asyncio.to_thread(self._opener, mode)
             except OSError as exc:  # serial.SerialException hérite d'OSError
                 handler.set_state(SourceState.ERROR, f"port série indisponible ({exc})")
                 await asyncio.sleep(self._retry_delay_s)
                 continue
-            log.info("Port série TIC ouvert")
+            log.info("Port série TIC ouvert (mode %s)", mode.value)
             try:
-                await self._read_loop(port, handler)
+                received = await self._read_until_silence(port, handler)
             except OSError as exc:
                 handler.set_state(SourceState.ERROR, f"lecture interrompue ({exc})")
+                await asyncio.sleep(self._retry_delay_s)
+                continue
             finally:
                 with suppress(OSError):
                     port.close()
-            await asyncio.sleep(self._retry_delay_s)
+            silent = 1 if received else silent + 1
+            index = (index + 1) % len(self._modes)
+            if silent >= len(self._modes):
+                handler.set_state(SourceState.ERROR, "aucune trame reçue (câble TIC ?)")
+                await asyncio.sleep(self._retry_delay_s)
+            else:
+                log.info("Aucune trame en mode %s : essai du mode suivant", mode.value)
 
-    async def _read_loop(self, port: SerialPort, handler: TicStreamHandler) -> None:
+    async def _read_until_silence(self, port: SerialPort, handler: TicStreamHandler) -> bool:
+        """Lit jusqu'à ``no_frame_timeout_s`` sans trame ; indique si des trames sont arrivées."""
         loop = asyncio.get_running_loop()
         last_frame = loop.time()
+        received = False
         while True:
             data = await asyncio.to_thread(port.read, 512)
             if handler.feed(data):
                 last_frame = loop.time()
+                received = True
             elif loop.time() - last_frame > self._no_frame_timeout_s:
-                handler.set_state(SourceState.ERROR, "aucune trame reçue (câble TIC ?)")
+                return received

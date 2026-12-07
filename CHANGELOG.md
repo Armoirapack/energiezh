@@ -8,6 +8,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 - Port série du Raspberry Pi : réouverture automatique quand il reste bloqué sur des octets nuls après un changement de vitesse (`tic-dump` en mode `auto` échouait une fois sur trois environ).
 
 ### Ajouté
+- Détection automatique du mode TIC (`mode: auto`), y compris la bascule historique → standard en cours de fonctionnement.
+- Affichage adapté au mode historique : injection « n/d », bandeau « Vous ne tirez rien du réseau » quand le soutirage est nul avec de la production.
 - **Temps réel (spec 001)** : page web mise à jour en direct par WebSocket. Elle affiche le soutirage, l'injection, la production solaire et la consommation estimée de la maison, avec une alerte verte quand on injecte.
 - Source Linky : décodage TIC des modes standard et historique (sommes de contrôle vérifiées), lecture sur port série avec reconnexion automatique, simulateur de compteur.
 - Source onduleur Deye : lecture locale par le protocole Solarman V5 ; état « veille » la nuit.

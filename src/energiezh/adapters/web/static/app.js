@@ -2,6 +2,7 @@
 // Affichage temps réel : reçoit l'état via WebSocket (/ws/live) et met la page à jour.
 
 const EXPORT_THRESHOLD_VA = 20; // en dessous : bruit de mesure, on ne parle pas d'injection
+const SURPLUS_MIN_W = 50; // production minimale pour parler de surplus probable
 const $ = (id) => document.getElementById(id);
 const nf = (digits) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 const fmt = (v, digits = 0) => (v == null ? "—" : nf(digits).format(v));
@@ -28,7 +29,7 @@ function sourcePill(id, status, values) {
   if (status.state === "ok" && anyStale) return setPill(el, "données périmées", "warn");
   if (status.state === "ok") {
     const sim = status.detail.includes("SIMULATEUR");
-    return setPill(el, sim ? status.detail.toLowerCase() : "ok", sim ? "warn" : "ok");
+    return setPill(el, status.detail ? status.detail.toLowerCase() : "ok", sim ? "warn" : "ok");
   }
   setPill(el, `${status.state} — ${status.detail}`, status.state === "veille" ? "muted" : "err");
 }
@@ -47,16 +48,24 @@ function renderList(id, rows) {
   }
 }
 
-function renderHero(imp, exp) {
+function renderHero(imp, exp, prod) {
   const hero = $("hero");
-  if (!imp || imp.stale) {
+  const fresh = (x) => x && !x.stale;
+  if (!fresh(imp)) {
     hero.className = "hero hero--wait";
     $("hero-title").textContent = imp ? "Données du Linky périmées" : "En attente des données du Linky…";
     $("hero-hint").textContent = "";
-  } else if (exp && !exp.stale && exp.value > EXPORT_THRESHOLD_VA) {
+  } else if (fresh(exp) && exp.value > EXPORT_THRESHOLD_VA) {
     hero.className = "hero hero--export";
     $("hero-title").textContent = `☀️ Vous injectez ${fmt(exp.value)} VA dans le réseau`;
     $("hero-hint").textContent = "Bon moment pour lancer le lave-linge, le lave-vaisselle ou la charge du VE.";
+  } else if (!exp && imp.value === 0 && fresh(prod) && prod.value > SURPLUS_MIN_W) {
+    // Linky en mode historique : l'injection n'est pas mesurée, mais un soutirage nul
+    // avec de la production signifie que le surplus part dans le réseau.
+    hero.className = "hero hero--export";
+    $("hero-title").textContent = "☀️ Vous ne tirez rien du réseau";
+    $("hero-hint").textContent =
+      "Votre surplus solaire part probablement dans le réseau : bon moment pour lancer une machine.";
   } else {
     hero.className = "hero hero--import";
     $("hero-title").textContent = `Vous consommez ${fmt(imp.value)} VA du réseau`;
@@ -68,14 +77,21 @@ function render(data) {
   const imp = get(data, "linky", "power_import");
   const exp = get(data, "linky", "power_export");
   const prod = get(data, "deye", "power_ac");
-  renderHero(imp, exp);
+  renderHero(imp, exp, prod);
 
   setValue("v-import", imp);
   setValue("v-export", exp);
   setValue("v-production", prod);
+  const noExport = imp && !exp;
+  if (noExport) $("v-export").textContent = "n/d";
+  $("n-export").textContent = noExport ? "Non mesurée : Linky en mode historique" : "";
   const house = $("v-house");
   house.textContent = fmt(data.house_consumption);
   house.classList.toggle("stale", data.house_consumption == null);
+  $("n-house").textContent =
+    noExport && data.house_consumption == null && imp && imp.value === 0
+      ? "Inconnue : le surplus injecté n'est pas mesuré"
+      : "";
 
   const lk = data.values?.linky ?? {};
   renderList("d-linky", [

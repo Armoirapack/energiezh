@@ -26,7 +26,7 @@ class WebConfig(_Strict):
 class LinkyConfig(_Strict):
     source: Literal["simulator", "serial"] = "simulator"
     serial_port: str = "/dev/ttyTIC"
-    mode: Literal["standard", "historique"] = "standard"
+    mode: Literal["auto", "standard", "historique"] = "auto"  # auto : détection (LNK-08)
     scenario: Literal["nuit", "jour", "injection", "cycle"] = "cycle"
     interval_s: float = Field(default=2.0, gt=0)  # simulateur uniquement
 

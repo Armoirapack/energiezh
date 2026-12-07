@@ -72,3 +72,15 @@ def test_etat_des_sources() -> None:
     live = LiveState()
     live.apply(SourceStatus(NOW, "deye", SourceState.STANDBY, "nuit"))
     assert live.snapshot(NOW).sources["deye"].state is SourceState.STANDBY
+
+
+@pytest.mark.spec("WEB-06")
+def test_consommation_maison_sans_mesure_d_injection() -> None:
+    def live(imp: float, prod: float) -> LiveState:
+        state = LiveState()
+        state.apply(meas("linky", m.POWER_IMPORT, imp))
+        state.apply(meas("deye", m.POWER_AC, prod))
+        return state
+
+    assert live(imp=500, prod=200).snapshot(NOW).house_consumption == 700
+    assert live(imp=0, prod=800).snapshot(NOW).house_consumption is None

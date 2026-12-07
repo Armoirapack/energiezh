@@ -44,6 +44,8 @@ main { max-width: 960px; margin: 0 auto; padding: 0 16px 24px; }
 .card h2 { margin: 0 0 8px; font-size: .9rem; font-weight: 500; color: var(--muted); }
 .card__value { margin: 0; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .card__value small { font-size: .9rem; font-weight: 500; color: var(--muted); }
+.card__note { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+.card__note:empty { display: none; }
 .stale { opacity: .4; }
 
 .details { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }

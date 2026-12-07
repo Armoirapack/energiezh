@@ -20,14 +20,16 @@ class TicStreamHandler:
         self._clock = clock
         self._assembler = FrameAssembler()
         self.state: SourceState | None = None
+        self.detail = ""
         self.frames_ok = 0
         self.frames_invalid = 0
         self.groups_invalid = 0
 
     def set_state(self, state: SourceState, detail: str = "") -> None:
-        if state is self.state:
+        if state is self.state and detail == self.detail:
             return
         self.state = state
+        self.detail = detail
         log.log(
             logging.INFO if state is SourceState.OK else logging.WARNING,
             "Source %s : %s %s",

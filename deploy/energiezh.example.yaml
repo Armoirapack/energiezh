@@ -10,7 +10,7 @@ linky:
   source: simulator        # simulator (sans matériel) | serial (clé USB TIC)
   scenario: cycle          # simulateur : nuit | jour | injection | cycle
   serial_port: /dev/ttyTIC # Pi : /dev/ttyTIC (règle udev) ; Mac : /dev/cu.usbserial-XXXX ; Windows : COM3
-  mode: standard           # standard (requis pour l'injection) | historique
+  mode: auto               # auto : détection et bascule seule (défaut) | standard | historique
 
 # Onduleur Deye (module WiFi Solarman) — supprimer la section si absent
 deye:

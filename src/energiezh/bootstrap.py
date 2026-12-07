@@ -21,8 +21,13 @@ def build_sources(config: AppConfig) -> list[Source]:
     if config.linky is not None:
         lk = config.linky
         if lk.source == "serial":
-            opener = serial_opener(lk.serial_port, TicMode(lk.mode))
-            sources.append(TicSerialSource(opener, name=LINKY))
+            port = lk.serial_port
+            modes = (
+                [TicMode.STANDARD, TicMode.HISTORIQUE] if lk.mode == "auto" else [TicMode(lk.mode)]
+            )
+            sources.append(
+                TicSerialSource(lambda mode: serial_opener(port, mode)(), modes, name=LINKY)
+            )
         else:
             sources.append(
                 TicSimulatorSource(Scenario(lk.scenario), name=LINKY, interval_s=lk.interval_s)
