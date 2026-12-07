@@ -1,0 +1,18 @@
+# Lancement sur le Raspberry Pi : voir docs/deploiement-raspberry.md
+services:
+  energiezh:
+    image: ghcr.io/sylebiha/energiezh:${ENERGIEZH_VERSION:-latest}
+    container_name: energiezh
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./energiezh.yaml:/config/energiezh.yaml:ro
+      - ./data:/data
+    environment:
+      TZ: Europe/Paris
+    # Étape 1 : clé USB TIC
+    # devices:
+    #   - /dev/ttyTIC:/dev/ttyTIC
+    # group_add:
+    #   - dialout

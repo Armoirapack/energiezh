@@ -1,0 +1,56 @@
+# 000 — Vision et feuille de route
+
+| Statut | Mise à jour |
+|---|---|
+| Validée | 2026-12-07 |
+
+## Vision
+
+energiezh est le **cerveau énergétique de la maison**. Il observe la consommation, l'injection et la production solaire. Il conseille, puis à terme pilote les équipements, pour maximiser l'autoconsommation.
+
+## Installation concernée
+
+| Élément | Détail |
+|---|---|
+| Compteur | Linky, lu par sa sortie TIC avec une clé USB (mode standard requis pour l'injection) |
+| Onduleur | Micro-onduleur Deye SUN-M200G4-EU-Q0 (2 kW, 4 panneaux), module WiFi Solarman intégré |
+| Serveur | Raspberry Pi, connecté en WiFi au réseau domestique |
+| Client | Navigateur (poste de travail), puis iPhone (PWA + notifications) |
+
+## Cas d'usage
+
+| # | Cas d'usage | Étape |
+|---|---|---|
+| UC1 | Voir en temps réel la consommation, l'injection et la production | 1 |
+| UC2 | Statistiques journalières, mensuelles et annuelles (consommation, injection, production, autoconsommation) | 2 |
+| UC3 | Être notifié quand j'injecte, pour lancer lave-linge, four ou charge du VE | 3 |
+| UC4 | Être prévenu à l'avance, d'après la météo, des bons créneaux pour programmer VE, lave-linge, lave-vaisselle | 4 |
+| UC5 | Consulter et recevoir les notifications sur iPhone, hors de la maison | 5 |
+| UC6 | Piloter les volets Velux, la charge du VE ; intégrer d'autres capteurs (soleil, température…) | 6 |
+
+## Grandeurs dérivées
+
+- **Autoconsommation** = production − injection
+- **Consommation de la maison** = soutirage + production − injection
+
+## Feuille de route
+
+| Étape | Contenu | Spec | Version |
+|---|---|---|---|
+| 0. Socle | Dépôt, outillage, CI multi-OS, release Docker, specs, ADR | [SOC](#critères-du-socle-soc) | 0.0.x |
+| 1. Temps réel | Production Deye réelle + Linky (simulé en attendant la clé TIC, puis réel), page web en direct | [001](001-temps-reel.md) | 0.1.0 |
+| 2. Historique | Stockage SQLite, cumuls jour/mois/année à partir des index, graphiques | à écrire | 0.2.0 |
+| 3. Alertes | Moteur de règles, notifications (ntfy ou Pushover) | à écrire | 0.3.0 |
+| 4. Prévisions | Prévision de production (Open-Meteo / Forecast.Solar), conseils de créneaux | à écrire | 0.4.0 |
+| 5. iPhone | PWA installable, accès distant (Tailscale), authentification | à écrire | 0.5.0 |
+| 6. Pilotage | Bus MQTT, capteurs, Velux (KLF 200), borne VE (OCPP) | à écrire | 1.x |
+
+## Critères du socle (SOC)
+
+| ID | Critère |
+|---|---|
+| SOC-01 | `GET /health` répond `200` avec `{"status": "ok", "version": "<version>"}`. |
+| SOC-02 | La configuration se lit dans un fichier YAML (option `--config` ou variable `ENERGIEZH_CONFIG`). Sans fichier, les valeurs par défaut s'appliquent. Toute clé inconnue ou valeur invalide est refusée avec un message clair. |
+| SOC-03 | `energiezh` démarre le serveur web sur l'hôte et le port configurés. Une configuration invalide arrête le programme avec le code retour 2. |
+| SOC-04 | La CI vérifie lint, formatage, typage et tests (couverture ≥ 80 %) sur Linux, macOS et Windows, et construit l'image Docker arm64. |
+| SOC-05 | Un tag `vX.Y.Z` publie l'image `ghcr.io/<propriétaire>/energiezh:X.Y.Z` (amd64 + arm64) et une release GitHub. Le tag doit correspondre à la version de `pyproject.toml`. |

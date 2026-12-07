@@ -1,0 +1,10 @@
+# Décisions d'architecture (ADR)
+
+Une décision structurante = un fichier `NNNN-titre.md`, jamais modifié sur le fond une fois acceptée. Pour changer d'avis, on écrit un nouvel ADR qui *remplace* l'ancien.
+
+| # | Décision | Statut |
+|---|---|---|
+| [0001](0001-python-et-outillage.md) | Python 3.12 et outillage uv / ruff / mypy / pytest | Acceptée |
+| [0002](0002-architecture-ports-adaptateurs.md) | Architecture ports et adaptateurs avec bus d'événements | Acceptée |
+| [0003](0003-deploiement-docker-ghcr.md) | Déploiement Docker sur le Pi, images sur GHCR, mise à jour tirée par le Pi | Acceptée |
+| [0004](0004-deye-solarman-local.md) | Lecture locale de l'onduleur Deye par Solarman V5 | Acceptée |

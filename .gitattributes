@@ -1,0 +1,6 @@
+# Fins de ligne LF partout (dev Mac -> Windows -> déploiement Linux)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary

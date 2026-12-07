@@ -1,0 +1,18 @@
+# Configuration energiezh — copier en energiezh.yaml (non versionné) et adapter.
+log_level: INFO
+
+web:
+  host: 0.0.0.0   # 0.0.0.0 = accessible depuis le réseau local (obligatoire dans Docker)
+  port: 8000
+
+# --- Étape 1 (pas encore actif) ------------------------------------------
+# deye:
+#   host: 192.168.x.x          # IP réservée du module WiFi de l'onduleur
+#   logger_serial: 0000000000  # n° de série du MODULE WiFi (page web du module : "cover_mid")
+#   port: 8899
+#   poll_interval_s: 60        # minimum 30
+#
+# linky:
+#   source: simulator          # simulator | serial
+#   serial_port: /dev/ttyTIC
+#   mode: standard             # standard | historique
