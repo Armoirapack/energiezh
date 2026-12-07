@@ -1,7 +1,7 @@
 # Lancement sur le Raspberry Pi : voir docs/deploiement-raspberry.md
 services:
   energiezh:
-    image: ghcr.io/sylebiha/energiezh:${ENERGIEZH_VERSION:-latest}
+    image: ghcr.io/armoirapack/energiezh:${ENERGIEZH_VERSION:-latest}
     container_name: energiezh
     restart: unless-stopped
     ports:
