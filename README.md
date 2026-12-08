@@ -44,5 +44,6 @@ Ces commandes sont identiques sous macOS, Windows et Linux.
 - [Vision et feuille de route](docs/spec/000-vision.md)
 - [Spécifications fonctionnelles](docs/spec/)
 - [Décisions d'architecture (ADR)](docs/adr/)
+- [Études](docs/etudes/) : [pilotage des volets Velux](docs/etudes/velux.md)
 - [Déploiement sur Raspberry Pi](docs/deploiement-raspberry.md)
 - [Méthode de travail et conventions](CONTRIBUTING.md)

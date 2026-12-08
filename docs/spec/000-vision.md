@@ -26,7 +26,8 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | UC3 | Être notifié quand j'injecte, pour lancer lave-linge, four ou charge du VE | 3 |
 | UC4 | Être prévenu à l'avance, d'après la météo, des bons créneaux pour programmer VE, lave-linge, lave-vaisselle | 4 |
 | UC5 | Consulter et recevoir les notifications sur iPhone, hors de la maison | 5 |
-| UC6 | Piloter les volets Velux, la charge du VE ; intégrer d'autres capteurs (soleil, température…) | 6 |
+| UC6 | Piloter les volets roulants Velux : automatismes chaleur, soleil, nuit, intempéries, et pilotage manuel à distance | 6 |
+| UC7 | Piloter la charge du VE ; intégrer d'autres capteurs (soleil, température…) | 7 |
 
 ## Grandeurs dérivées
 
@@ -43,7 +44,8 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | 3. Alertes | Moteur de règles, notifications (ntfy ou Pushover) | à écrire | 0.3.0 |
 | 4. Prévisions | Prévision de production (Open-Meteo / Forecast.Solar), conseils de créneaux | à écrire | 0.4.0 |
 | 5. iPhone | PWA installable, accès distant (Tailscale), authentification | à écrire | 0.5.0 |
-| 6. Pilotage | Bus MQTT, capteurs, Velux (KLF 200), borne VE (OCPP) | à écrire | 1.x |
+| 6. Volets Velux | Pilotage HomeKit local du hub VELUX ACTIVE, page de contrôle, automatismes en mode conseil puis actif | [étude](../etudes/velux.md) | 0.6.0 |
+| 7. Pilotage maison | Bus MQTT, capteurs, borne VE (OCPP) | à écrire | 1.x |
 
 ## Critères du socle (SOC)
 
