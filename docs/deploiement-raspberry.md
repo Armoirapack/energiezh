@@ -198,13 +198,19 @@ Choix expliqué dans l'[ADR 0008](adr/0008-acces-familial-cloudflare.md), exigen
 ### 9.2 Contrôle d'accès : Cloudflare Access (une seule fois)
 
 Dans **Zero Trust** (équipe `<équipe>.cloudflareaccess.com`, offre Free) :
-1. *Settings → Authentication* (ou *Integrations → Identity providers*) : ajouter **One-time PIN** (code par mail). Google : à ajouter ensuite, avec un identifiant OAuth créé dans la console Google Cloud.
-2. *Access → Applications → Add an application → Self-hosted* :
+1. *Integrations → Identity providers* : **One-time PIN** (code par mail) est présent par défaut.
+2. **Google** (comptes Gmail) :
+   - console Google Cloud, projet `fluzh` : écran de consentement (*Google Auth Platform*), audience **Externe** ;
+   - client OAuth **Application Web**, URI de redirection `https://<équipe>.cloudflareaccess.com/cdn-cgi/access/callback` ;
+   - Zero Trust → *Add an identity provider* → **Google** : ID client et code secret (Google ne montre le secret qu'une fois : le coller directement, ne le noter nulle part) ;
+   - l'application Google reste en mode **Test** (publier exige une page d'accueil et une politique de confidentialité publiques) : chaque compte Gmail de la famille est ajouté dans *Audience → Utilisateurs tests*. Google affiche « application non validée » à la connexion : c'est normal ;
+   - vérifier avec le lien *Test* de la ligne Google : « Your connection works! ».
+3. *Access → Applications → Add an application → Self-hosted* :
    - nom `Fluzh`, domaine **`fluzh.fr`**, sans chemin (tout le site) ;
    - durée de session : **30 jours** ;
    - méthodes de connexion : One-time PIN (et Google, une fois ajouté) ;
    - règle (*policy*) **Allow** « Famille », *Include → Emails* : les adresses de la famille.
-3. Noter l'**Application Audience (AUD) Tag** de l'application : c'est `auth.audience` dans `fluzh.yaml`.
+4. Noter l'**Application Audience (AUD) Tag** de l'application : c'est `auth.audience` dans `fluzh.yaml`.
 
 ### 9.3 Tunnel (une seule fois)
 
@@ -237,7 +243,7 @@ Dans **Zero Trust** (équipe `<équipe>.cloudflareaccess.com`, offre Free) :
 
 ### 9.5 Ajouter ou retirer un membre de la famille
 
-L'adresse est à deux endroits : la règle « Famille » de l'application Access **et** `auth.allowed_emails` dans `fluzh.yaml` (puis `docker compose restart fluzh` sur le Pi). Pour retirer quelqu'un tout de suite : *Zero Trust → My Team → Users →* la personne → *Revoke session*.
+L'adresse est à deux endroits : la règle « Famille » de l'application Access **et** `auth.allowed_emails` dans `fluzh.yaml` (puis `docker compose restart fluzh` sur le Pi). Pour une connexion avec Google, il faut aussi l'ajouter (ou la retirer) dans les **utilisateurs tests** de l'application Google. Pour retirer quelqu'un tout de suite : *Zero Trust → My Team → Users →* la personne → *Revoke session*.
 
 ### 9.6 En cas de panne
 
