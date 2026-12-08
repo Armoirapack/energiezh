@@ -5,11 +5,23 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from energiezh import __version__
 from energiezh.adapters.deye.source import DeyeSource, SolarmanReader
+from energiezh.adapters.notify.ntfy import NtfyNotifier
 from energiezh.adapters.storage.sqlite import SqliteHistoryStore
 from energiezh.adapters.tic.protocol import TicMode
 from energiezh.adapters.tic.serial_source import TicSerialSource, serial_opener
 from energiezh.adapters.tic.simulator import Scenario, TicSimulatorSource
+from energiezh.core.alerts import (
+    AlertEngine,
+    AlertService,
+    BackupRule,
+    InverterDownRule,
+    LinkyDownRule,
+    QuietHours,
+    Rule,
+    SurplusRule,
+)
 from energiezh.core.backup import BackupService
 from energiezh.core.bus import EventBus
 from energiezh.core.config import AppConfig
@@ -17,6 +29,8 @@ from energiezh.core.history import HistoryService
 from energiezh.core.live import LiveState
 from energiezh.core.recorder import Recorder
 from energiezh.core.runtime import Runtime, Service
+from energiezh.domain.clock import utcnow
+from energiezh.domain.notification import Notification, Priority
 from energiezh.ports.source import Source
 
 LINKY = "linky"
@@ -88,4 +102,47 @@ def build_runtime(config: AppConfig) -> tuple[Runtime, HistoryService | None]:
                 )
             )
         history = HistoryService(store, config.tz, linky_source=LINKY, production_source=DEYE)
+    if (alerts := build_alerts(config, live)) is not None:
+        services.append(alerts)
     return Runtime(build_sources(config), live, bus, services), history
+
+
+def build_notifier(config: AppConfig) -> NtfyNotifier | None:
+    nc = config.notifications
+    if nc.ntfy is None:
+        return None
+    return NtfyNotifier(nc.ntfy.server, nc.ntfy.topic, token=nc.ntfy.token, click_url=nc.click_url)
+
+
+def build_alerts(config: AppConfig, live: LiveState) -> AlertService | None:
+    """Règles d'alerte selon ce qui est configuré (spec 004). ``None`` sans ntfy."""
+    notifier = build_notifier(config)
+    if notifier is None:
+        return None
+    nc = config.notifications
+    rules: list[Rule] = []
+    if config.linky is not None:
+        rules.append(SurplusRule(nc.surplus_min_w, linky=LINKY, production=DEYE))
+        rules.append(LinkyDownRule(LINKY))
+    if config.deye is not None:
+        rules.append(InverterDownRule(DEYE))
+    if config.storage.enabled and config.storage.backup_enabled:
+        rules.append(BackupRule(backup_dir(config), started_at=utcnow()))
+    startup = (
+        Notification(
+            f"energiezh {__version__} a démarré",
+            f"{len(rules)} règles d'alerte surveillées.",
+            Priority.LOW,
+            ("rocket",),
+        )
+        if nc.startup
+        else None
+    )
+    return AlertService(
+        AlertEngine(rules),
+        notifier,
+        live,
+        config.tz,
+        quiet=QuietHours(nc.quiet_start, nc.quiet_end),
+        startup=startup,
+    )

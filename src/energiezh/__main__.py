@@ -3,6 +3,7 @@
 Commandes :
   energiezh [--config fichier.yaml]            démarre l'application (par défaut)
   energiezh tic-dump --port /dev/serial0       diagnostic de la liaison TIC du Linky
+  energiezh notify-test                        envoie une notification d'essai (ntfy)
 """
 
 import argparse
@@ -45,6 +46,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     dump.add_argument(
         "--record", type=Path, help="enregistre les trames (anonymisées) dans ce fichier"
     )
+    commands.add_parser("notify-test", help="envoie une notification d'essai (ntfy)")
     return parser.parse_args(argv)
 
 
@@ -74,6 +76,35 @@ def _tic_dump(args: argparse.Namespace) -> int:
     return 0 if stats.frames_ok else 1
 
 
+def _notify_test(config_path: Path | None) -> int:
+    """ALR-09 : 0 envoyé, 1 échec d'envoi, 2 configuration absente ou invalide."""
+    from energiezh.bootstrap import build_notifier
+    from energiezh.domain.notification import Notification
+
+    try:
+        config = load_config(config_path)
+    except ConfigError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 2
+    notifier = build_notifier(config)
+    if notifier is None:
+        print("Erreur : aucune section notifications.ntfy dans la configuration.", file=sys.stderr)
+        return 2
+    try:
+        notifier.send(
+            Notification(
+                "Essai energiezh",
+                "Les notifications fonctionnent.",
+                tags=("white_check_mark",),
+            )
+        )
+    except OSError as exc:
+        print(f"Échec de l'envoi : {exc}", file=sys.stderr)
+        return 1
+    print("Notification d'essai envoyée.")
+    return 0
+
+
 def _serve(config_path: Path | None) -> int:
     from energiezh.adapters.web.app import create_app
     from energiezh.bootstrap import build_runtime
@@ -100,6 +131,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     if args.command == "tic-dump":
         return _tic_dump(args)
+    if args.command == "notify-test":
+        return _notify_test(args.config)
     return _serve(args.config)
 
 

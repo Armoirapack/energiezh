@@ -17,5 +17,8 @@ rclone lsf "$DEST" --files-only --include "$PATTERN" | sort | head -n "-$KEEP" |
     rclone deletefile "$DEST/$old"
   done
 
+# Pour energiezh : date du dernier envoi réussi (alerte « sauvegarde en retard », ALR-07).
+touch "$SRC/.drive-ok"
+
 echo "Sauvegardes sur $DEST :"
 rclone lsl "$DEST" --include "$PATTERN"

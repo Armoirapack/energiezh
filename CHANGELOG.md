@@ -4,6 +4,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.4.0] - 2026-12-08
+
+### Ajouté
+- **Notifications sur le téléphone (spec 004)**, par l'app ntfy :
+  - **surplus solaire** : injection mesurée, ou, sans mesure d'injection, soutirage nul pendant que les panneaux produisent ;
+  - **Linky muet** ;
+  - **onduleur muet en pleine journée** ;
+  - **sauvegarde en retard**, sur le Pi ou sur Google Drive ;
+  - **démarrage d'energiezh**.
+- **Moteur anti-harcèlement** : délai avant d'alerter, fin d'alerte, intervalle minimum, message « tout est rentré dans l'ordre », heures calmes de 22 h à 7 h. Ce qui est encore d'actualité est envoyé au réveil.
+- `energiezh notify-test` : notification d'essai.
+- Le script de copie sur Google Drive note chaque envoi réussi (`.drive-ok`), pour l'alerte de sauvegarde.
+- Guide de déploiement, § 11.
+
 ## [0.3.1] - 2026-12-08
 
 ### Ajouté

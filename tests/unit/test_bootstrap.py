@@ -9,11 +9,21 @@ from energiezh.adapters.tic.simulator import TicSimulatorSource
 from energiezh.bootstrap import (
     ENV_DATA_DIR,
     backup_dir,
+    build_alerts,
     build_runtime,
     build_sources,
     storage_path,
 )
-from energiezh.core.config import AppConfig, DeyeConfig, LinkyConfig, StorageConfig
+from energiezh.core.alerts import AlertService
+from energiezh.core.config import (
+    AppConfig,
+    DeyeConfig,
+    LinkyConfig,
+    NotificationsConfig,
+    NtfyConfig,
+    StorageConfig,
+)
+from energiezh.core.live import LiveState
 
 DEYE = DeyeConfig(host="192.0.2.10", logger_serial=1234567890, poll_interval_s=120)
 
@@ -68,3 +78,38 @@ def test_historique_desactive() -> None:
     runtime, history = build_runtime(AppConfig(storage=StorageConfig(enabled=False)))
     assert history is None
     assert list(runtime.services) == []
+
+
+def test_alertes_selon_la_configuration(tmp_path: Path) -> None:
+    ntfy = NotificationsConfig(ntfy=NtfyConfig(topic="energiezh-test"), startup=False)
+    config = AppConfig(
+        linky=LinkyConfig(),
+        deye=DEYE,
+        storage=StorageConfig(path=tmp_path / "x.sqlite"),
+        notifications=ntfy,
+    )
+    runtime, _ = build_runtime(config)
+    assert [s.name for s in runtime.services] == ["historique", "sauvegarde", "alertes"]
+    service = runtime.services[-1]
+    assert isinstance(service, AlertService)
+    keys = [r.key for r in service._engine.rules]
+    assert keys == ["surplus", "linky_muet", "onduleur_muet", "sauvegarde"]
+    assert service._startup is None
+
+
+@pytest.mark.spec("ALR-08")
+def test_notification_de_demarrage(tmp_path: Path) -> None:
+    config = AppConfig(
+        storage=StorageConfig(enabled=False),
+        notifications=NotificationsConfig(ntfy=NtfyConfig(topic="t")),
+    )
+    runtime, _ = build_runtime(config)
+    (service,) = runtime.services
+    assert isinstance(service, AlertService)
+    assert service._startup is not None
+    assert service._startup.title.startswith("energiezh ")
+    assert service._engine.rules == []
+
+
+def test_sans_ntfy_pas_d_alertes() -> None:
+    assert build_alerts(AppConfig(), LiveState()) is None

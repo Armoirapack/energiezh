@@ -14,6 +14,15 @@ web:
   host: 0.0.0.0   # 0.0.0.0 = accessible depuis le réseau local (obligatoire dans Docker)
   port: 8000
 
+# Notifications sur le téléphone (app ntfy) — spec 004. Sans section ntfy : aucune notification.
+# notifications:
+#   ntfy:
+#     topic: energiezh-XXXXXXXXXXXXXXXXXXXX   # nom long et aléatoire : c'est le « mot de passe »
+#   click_url: https://energiezh.<tailnet>.ts.net
+#   quiet_start: "22:00"   # heures calmes : rien n'est envoyé
+#   quiet_end: "07:00"
+#   surplus_min_w: 100
+
 # Compteur Linky (sortie TIC)
 linky:
   source: simulator        # simulator (sans matériel) | serial (clé USB TIC)

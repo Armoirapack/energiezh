@@ -73,3 +73,43 @@ def test_commande_tic_dump(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
 def test_tic_dump_port_absent(capsys: pytest.CaptureFixture[str]) -> None:
     assert entry.main(["tic-dump", "--port", "/dev/inexistant-xyz", "--duration", "0"]) == 2
     assert "impossible" in capsys.readouterr().err
+
+
+NTFY_CONFIG = "notifications:\n  ntfy:\n    topic: energiezh-test\n"
+
+
+@pytest.mark.spec("ALR-09")
+def test_notify_test_envoie(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sent: list[Any] = []
+    monkeypatch.setattr(
+        "energiezh.adapters.notify.ntfy.NtfyNotifier.send", lambda self, n: sent.append(n)
+    )
+    f = tmp_path / "c.yaml"
+    f.write_text(NTFY_CONFIG, encoding="utf-8")
+    assert entry.main(["--config", str(f), "notify-test"]) == 0
+    assert sent[0].title == "Essai energiezh"
+    assert "envoyée" in capsys.readouterr().out
+
+
+@pytest.mark.spec("ALR-09")
+def test_notify_test_echec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(self: object, n: object) -> None:
+        raise OSError("ntfy injoignable")
+
+    monkeypatch.setattr("energiezh.adapters.notify.ntfy.NtfyNotifier.send", fail)
+    f = tmp_path / "c.yaml"
+    f.write_text(NTFY_CONFIG, encoding="utf-8")
+    assert entry.main(["--config", str(f), "notify-test"]) == 1
+
+
+@pytest.mark.spec("ALR-09")
+@pytest.mark.parametrize("content", ["log_level: INFO\n", "web: [\n"])
+def test_notify_test_sans_configuration(
+    tmp_path: Path, content: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text(content, encoding="utf-8")
+    assert entry.main(["--config", str(f), "notify-test"]) == 2
+    assert "Erreur" in capsys.readouterr().err

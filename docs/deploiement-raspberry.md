@@ -235,6 +235,25 @@ rm -f data/energiezh.sqlite-wal data/energiezh.sqlite-shm
 docker compose start
 ```
 
+## 11. Notifications sur le téléphone (ntfy)
+
+Règles et réglages : [spec 004](spec/004-alertes.md).
+
+1. **Choisir un nom de sujet** long et aléatoire. C'est lui qui protège les messages : quiconque le connaît peut les lire.
+   ```sh
+   python3 -c "import secrets, string; a = string.ascii_letters + string.digits; print('energiezh-' + ''.join(secrets.choice(a) for _ in range(20)))"
+   ```
+2. **Sur l'iPhone** : installer l'app **ntfy**, puis **+** → coller le nom du sujet (serveur `ntfy.sh` par défaut) → **Subscribe**. Accepter les notifications.
+3. **Sur le Pi**, ajouter dans `~/energiezh/energiezh.yaml` :
+   ```yaml
+   notifications:
+     ntfy:
+       topic: energiezh-XXXXXXXXXXXXXXXXXXXX
+     click_url: https://energiezh.<tailnet>.ts.net
+   ```
+   puis `cd ~/energiezh && docker compose restart`. La notification « energiezh … a démarré » arrive dans la minute.
+4. **Essai à tout moment** : `docker exec energiezh energiezh notify-test`.
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

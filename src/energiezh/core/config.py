@@ -1,5 +1,6 @@
 """Chargement et validation de la configuration (fichier YAML)."""
 
+from datetime import time
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -51,11 +52,37 @@ class StorageConfig(_Strict):
     backup_keep: int = Field(default=2, ge=1)
 
 
+class NtfyConfig(_Strict):
+    server: str = "https://ntfy.sh"
+    topic: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")  # secret : seulement sur le Pi
+    token: str | None = None
+
+
+def _clock_time(value: object) -> object:
+    """Accepte « 22:00 » écrit sans guillemets : le YAML le lit comme 22 * 60 + 0 = 1320."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        hours, minutes = divmod(value, 60)
+        return time(hours, minutes)
+    return value
+
+
+class NotificationsConfig(_Strict):
+    ntfy: NtfyConfig | None = None  # sans ntfy : aucune notification
+    click_url: str | None = None  # page ouverte en touchant la notification
+    quiet_start: time = time(22)
+    quiet_end: time = time(7)
+    startup: bool = True
+    surplus_min_w: float = Field(default=100.0, gt=0)
+
+    _quiet_times = field_validator("quiet_start", "quiet_end", mode="before")(_clock_time)
+
+
 class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
     timezone: str = "Europe/Paris"
     web: WebConfig = WebConfig()
     storage: StorageConfig = StorageConfig()
+    notifications: NotificationsConfig = NotificationsConfig()
     linky: LinkyConfig | None = None
     deye: DeyeConfig | None = None
 
