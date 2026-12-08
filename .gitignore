@@ -15,8 +15,8 @@ coverage.xml
 htmlcov/
 
 # Config locale (contient des infos de votre installation)
-/energiezh.yaml
-/deploy/energiezh.yaml
+/fluzh.yaml
+/deploy/fluzh.yaml
 *.local.yaml
 
 # Données

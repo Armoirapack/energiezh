@@ -7,11 +7,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from energiezh.core.recorder import REJECTS_BEFORE_RESET, Recorder
-from energiezh.domain import metrics as m
-from energiezh.domain.events import SourceState, SourceStatus
-from energiezh.domain.measurement import Measurement, Unit
-from energiezh.ports.store import Reading, Sample, SamplePoint
+from fluzh.core.recorder import REJECTS_BEFORE_RESET, Recorder
+from fluzh.domain import metrics as m
+from fluzh.domain.events import SourceState, SourceStatus
+from fluzh.domain.measurement import Measurement, Unit
+from fluzh.ports.store import Reading, Sample, SamplePoint
 
 T0 = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
 
@@ -204,7 +204,7 @@ async def test_boucle_ecrit_puis_ferme(store: FakeStore, monkeypatch: pytest.Mon
         if len(sleeps) > 1:
             await real_sleep(3600)  # attend l'annulation
 
-    monkeypatch.setattr("energiezh.core.recorder.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("fluzh.core.recorder.asyncio.sleep", fake_sleep)
     task = asyncio.create_task(recorder.run())
     while len(sleeps) < 2:
         await real_sleep(0.01)

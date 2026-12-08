@@ -2,10 +2,10 @@ from datetime import timedelta
 
 import pytest
 
-from energiezh.core.live import LiveState
-from energiezh.domain import metrics as m
-from energiezh.domain.events import SourceState, SourceStatus
-from energiezh.domain.measurement import Measurement, Unit
+from fluzh.core.live import LiveState
+from fluzh.domain import metrics as m
+from fluzh.domain.events import SourceState, SourceStatus
+from fluzh.domain.measurement import Measurement, Unit
 from tests.conftest import NOW
 
 

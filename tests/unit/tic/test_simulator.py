@@ -2,11 +2,11 @@ import random
 
 import pytest
 
-from energiezh.adapters.tic.handler import TicStreamHandler
-from energiezh.adapters.tic.protocol import TicMode, parse_frame
-from energiezh.adapters.tic.simulator import Scenario, TicSimulator, TicSimulatorSource
-from energiezh.domain import metrics as m
-from energiezh.domain.events import SourceState
+from fluzh.adapters.tic.handler import TicStreamHandler
+from fluzh.adapters.tic.protocol import TicMode, parse_frame
+from fluzh.adapters.tic.simulator import Scenario, TicSimulator, TicSimulatorSource
+from fluzh.domain import metrics as m
+from fluzh.domain.events import SourceState
 from tests.conftest import NOW, Collector, fixed_clock, wait_until
 
 

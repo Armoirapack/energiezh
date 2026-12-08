@@ -4,9 +4,9 @@ from collections.abc import Sequence
 
 import pytest
 
-from energiezh.adapters.deye.source import DeyeSource
-from energiezh.domain import metrics as m
-from energiezh.domain.events import SourceState
+from fluzh.adapters.deye.source import DeyeSource
+from fluzh.domain import metrics as m
+from fluzh.domain.events import SourceState
 from tests.conftest import Collector, deye_registers, fixed_clock, wait_until
 
 

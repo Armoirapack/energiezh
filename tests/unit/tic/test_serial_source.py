@@ -5,10 +5,10 @@ from typing import ClassVar
 
 import pytest
 
-from energiezh.adapters.tic.protocol import TicGroup, TicMode, encode_frame
-from energiezh.adapters.tic.serial_source import SerialPort, TicSerialSource, serial_opener
-from energiezh.adapters.tic.simulator import Scenario, TicSimulator
-from energiezh.domain.events import SourceState
+from fluzh.adapters.tic.protocol import TicGroup, TicMode, encode_frame
+from fluzh.adapters.tic.serial_source import SerialPort, TicSerialSource, serial_opener
+from fluzh.adapters.tic.simulator import Scenario, TicSimulator
+from fluzh.domain.events import SourceState
 from tests.conftest import NOW, Collector, wait_until
 
 FRAME = TicSimulator(Scenario.NUIT, random.Random(0)).next_frame(NOW, 2.0)
@@ -177,8 +177,8 @@ class FakeSerial:
 
 @pytest.fixture
 def fake_serial(monkeypatch: pytest.MonkeyPatch) -> type[FakeSerial]:
-    monkeypatch.setattr("energiezh.adapters.tic.serial_source.serial.Serial", FakeSerial)
-    monkeypatch.setattr("energiezh.adapters.tic.serial_source.SETTLE_DELAY_S", 0)
+    monkeypatch.setattr("fluzh.adapters.tic.serial_source.serial.Serial", FakeSerial)
+    monkeypatch.setattr("fluzh.adapters.tic.serial_source.SETTLE_DELAY_S", 0)
     FakeSerial.probes = []
     FakeSerial.opened = []
     return FakeSerial

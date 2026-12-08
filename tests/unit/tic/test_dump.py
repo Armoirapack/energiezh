@@ -4,15 +4,15 @@ import random
 
 import pytest
 
-from energiezh.adapters.tic.dump import anonymize, dump
-from energiezh.adapters.tic.protocol import (
+from fluzh.adapters.tic.dump import anonymize, dump
+from fluzh.adapters.tic.protocol import (
     FrameAssembler,
     TicGroup,
     TicMode,
     encode_frame,
     parse_frame,
 )
-from energiezh.adapters.tic.simulator import Scenario, TicSimulator
+from fluzh.adapters.tic.simulator import Scenario, TicSimulator
 from tests.conftest import NOW
 
 ADSC = "041876097582"

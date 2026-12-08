@@ -1,9 +1,0 @@
-[Unit]
-Description=energiezh : copie des sauvegardes vers Google Drive
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-User=energie
-ExecStart=/home/energie/energiezh/energiezh-sauvegarde.sh

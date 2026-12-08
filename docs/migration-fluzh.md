@@ -6,6 +6,8 @@ Règle : on ne retire l'ancien **qu'une fois le nouveau vérifié**. Chaque bloc
 
 ## A. Après le renommage, version 0.5.0 (migration du Pi vérifiée)
 
+**Attention à l'ordre sur le Pi** : la version 0.5.0 cherche `data/fluzh.sqlite`. Si on la déploie avant d'avoir déménagé et renommé les fichiers, elle démarre avec une base **vide**. Par ailleurs, `scripts/deploy.py` vise par défaut `energie@fluzh.local`, dans le dossier `fluzh`. Ordre à suivre : changer le nom réseau, déménager le dossier et renommer les fichiers (y compris les sauvegardes), installer la nouvelle minuterie, **puis** déployer.
+
 | Où | Quoi | Comment |
 |---|---|---|
 | GitHub | Dépôt `energiezh` renommé `fluzh` | `gh repo rename`. GitHub redirige l'ancienne adresse, rien d'autre à faire |
@@ -13,6 +15,7 @@ Règle : on ne retire l'ancien **qu'une fois le nouveau vérifié**. Chaque bloc
 | Mac | Remote git | `git remote set-url origin git@github.com:<propriétaire>/fluzh.git` |
 | Mac | Dossier `~/workspaces/energiezh` | Le renommer en `fluzh`, supprimer `.venv`, puis `uv sync`. Mettre à jour le fichier d'espace de travail VS Code |
 | Pi | Dossier `~/energiezh` | Arrêter le conteneur, déménager vers `~/fluzh`, renommer `energiezh.yaml` → `fluzh.yaml` et `data/energiezh.sqlite` → `data/fluzh.sqlite` (avec ses fichiers `-wal` et `-shm` s'ils existent) |
+| Pi | Anciennes sauvegardes `data/backups/energiezh-*.sqlite.gz` | Les renommer en `fluzh-*.sqlite.gz`, sinon Fluzh ne les voit plus (ménage des 7 copies, alerte de retard) |
 | Pi | Ancien conteneur et ancienne image | `docker rm energiezh` s'il existe encore, puis `docker image prune -a` |
 | Pi | Minuterie `energiezh-sauvegarde` | `sudo systemctl disable --now energiezh-sauvegarde.timer`, supprimer les fichiers `.service` et `.timer` de `/etc/systemd/system/`, `sudo systemctl daemon-reload`, puis installer `fluzh-sauvegarde` |
 | Google Drive | Dossier `energiezh-sauvegardes` | Le garder un mois comme archive, puis le supprimer. Les nouvelles copies vont dans `fluzh-sauvegardes` |

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from energiezh.domain.measurement import Measurement, Unit
+from fluzh.domain.measurement import Measurement, Unit
 
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 

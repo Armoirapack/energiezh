@@ -13,13 +13,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # --- Exécution ---------------------------------------------------------------
 FROM python:3.12-slim-bookworm
-RUN useradd --create-home --uid 1000 energiezh \
-    && mkdir -p /config /data && chown energiezh /data
+RUN useradd --create-home --uid 1000 fluzh \
+    && mkdir -p /config /data && chown fluzh /data
 COPY --from=build /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 ENERGIEZH_CONFIG=/config/energiezh.yaml \
-    ENERGIEZH_DATA_DIR=/data
-USER energiezh
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 FLUZH_CONFIG=/config/fluzh.yaml \
+    FLUZH_DATA_DIR=/data
+USER fluzh
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
-CMD ["energiezh"]
+CMD ["fluzh"]

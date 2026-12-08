@@ -1,7 +1,7 @@
 import asyncio
 
-from energiezh.core.bus import EventBus
-from energiezh.domain.events import Event, SourceState, SourceStatus
+from fluzh.core.bus import EventBus
+from fluzh.domain.events import Event, SourceState, SourceStatus
 from tests.conftest import NOW
 
 

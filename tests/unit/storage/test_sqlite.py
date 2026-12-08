@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from energiezh.adapters.storage.sqlite import SCHEMA_VERSION, SqliteHistoryStore
-from energiezh.ports.store import Reading, Sample, SamplePoint
+from fluzh.adapters.storage.sqlite import SCHEMA_VERSION, SqliteHistoryStore
+from fluzh.ports.store import Reading, Sample, SamplePoint
 
 T0 = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
 

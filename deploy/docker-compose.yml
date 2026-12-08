@@ -1,14 +1,14 @@
-# energiezh sur le Raspberry Pi : voir docs/deploiement-raspberry.md
+# fluzh sur le Raspberry Pi : voir docs/deploiement-raspberry.md
 # Mise à jour depuis le poste de dev : uv run scripts/deploy.py [--version X.Y.Z]
 services:
-  energiezh:
-    image: ghcr.io/armoirapack/energiezh:${ENERGIEZH_VERSION:-latest}
-    container_name: energiezh
+  fluzh:
+    image: ghcr.io/armoirapack/fluzh:${FLUZH_VERSION:-latest}
+    container_name: fluzh
     restart: unless-stopped
     ports:
       - "8000:8000"
     volumes:
-      - ./energiezh.yaml:/config/energiezh.yaml:ro
+      - ./fluzh.yaml:/config/fluzh.yaml:ro
       - ./data:/data
       - /etc/localtime:/etc/localtime:ro
     environment:

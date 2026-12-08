@@ -8,5 +8,5 @@ htmlcov
 docs
 tests
 deploy
-energiezh.yaml
+fluzh.yaml
 *.local.yaml

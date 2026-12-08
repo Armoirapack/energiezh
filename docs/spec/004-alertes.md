@@ -12,11 +12,11 @@ Prévenir sur l'iPhone, où qu'on soit, quand il se passe quelque chose d'utile 
 
 > **Remplacé** par les notifications web ([spec 006](006-notifications-web.md), [ADR 0009](../adr/0009-notifications-web-push.md)) à partir de la version 0.7.0. Le moteur et les règles ci-dessous restent valables. Les critères ALR-01 et ALR-09 sont alors remplacés par WPN-04 et WPN-07.
 
-[ntfy](https://ntfy.sh) est un service de notifications libre et gratuit. energiezh publie ses messages sur un **sujet** (topic) du serveur public `ntfy.sh`, et l'app ntfy de l'iPhone est abonnée à ce sujet.
+[ntfy](https://ntfy.sh) est un service de notifications libre et gratuit. fluzh publie ses messages sur un **sujet** (topic) du serveur public `ntfy.sh`, et l'app ntfy de l'iPhone est abonnée à ce sujet.
 
-- **Le nom du sujet fait office de mot de passe** : quiconque le connaît peut lire les messages. Il est donc long et aléatoire (`energiezh-` suivi de 20 caractères), et il ne figure que dans la configuration du Pi, jamais dans le dépôt.
+- **Le nom du sujet fait office de mot de passe** : quiconque le connaît peut lire les messages. Il est donc long et aléatoire (`fluzh-` suivi de 20 caractères), et il ne figure que dans la configuration du Pi, jamais dans le dépôt.
 - Les messages ne contiennent que des puissances et des états (« surplus de 850 W ») : aucune donnée personnelle.
-- Toucher une notification ouvre energiezh (`click_url`, l'adresse Tailscale).
+- Toucher une notification ouvre fluzh (`click_url`, l'adresse Tailscale).
 - L'envoi passe par un port `Notifier` : passer à Pushover ou à un serveur ntfy personnel ne touchera que l'adaptateur.
 
 ## Moteur de règles
@@ -54,7 +54,7 @@ Chaque **règle** dit, à chaque évaluation (toutes les 15 secondes), si sa con
 | ALR-06 | Règle **onduleur muet**, qui ne peut commencer qu'en journée (10 h – 15 h). |
 | ALR-07 | Règle **sauvegarde en retard**. L'envoi sur Google Drive est connu par le fichier `.drive-ok` que le script de copie écrit dans le dossier des sauvegardes après chaque envoi réussi. Sans ce fichier (Drive non configuré), seule la sauvegarde du Pi est surveillée. |
 | ALR-08 | Au démarrage, une notification discrète (priorité basse) annonce la version (`startup: false` pour la désactiver) : elle confirme qu'une mise à jour ou un redémarrage s'est bien passé. |
-| ALR-09 | `energiezh notify-test` envoie une notification d'essai et indique si l'envoi a réussi (code retour 0) ou non (1). Sans configuration ntfy : message clair, code retour 2. |
+| ALR-09 | `fluzh notify-test` envoie une notification d'essai et indique si l'envoi a réussi (code retour 0) ou non (1). Sans configuration ntfy : message clair, code retour 2. |
 
 ## Configuration
 
@@ -62,9 +62,9 @@ Chaque **règle** dit, à chaque évaluation (toutes les 15 secondes), si sa con
 notifications:
   ntfy:
     server: https://ntfy.sh          # défaut
-    topic: energiezh-XXXXXXXXXXXXXXXXXXXX   # secret : seulement dans le fichier du Pi
+    topic: fluzh-XXXXXXXXXXXXXXXXXXXX   # secret : seulement dans le fichier du Pi
     token: null                      # serveur ntfy protégé (facultatif)
-  click_url: https://energiezh.<tailnet>.ts.net   # ouvert en touchant la notification
+  click_url: https://fluzh.<tailnet>.ts.net   # ouvert en touchant la notification
   quiet_start: "22:00"
   quiet_end: "07:00"
   startup: true

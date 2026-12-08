@@ -20,27 +20,27 @@ def deploy() -> ModuleType:
 
 
 def test_version_par_defaut_issue_du_pyproject(deploy: ModuleType) -> None:
-    from energiezh import __version__
+    from fluzh import __version__
 
     assert deploy.project_version() == __version__
 
 
 def test_url_de_sante(deploy: ModuleType) -> None:
-    assert deploy.health_url("energie@energiezh.local") == "http://energiezh.local:8000/health"
+    assert deploy.health_url("energie@fluzh.local") == "http://fluzh.local:8000/health"
     assert deploy.health_url("192.168.1.5") == "http://192.168.1.5:8000/health"
 
 
 def test_script_distant(deploy: ModuleType) -> None:
-    script = deploy.remote_script("energiezh", "0.1.0")
-    assert "echo ENERGIEZH_VERSION=0.1.0 > .env" in script
+    script = deploy.remote_script("fluzh", "0.1.0")
+    assert "echo FLUZH_VERSION=0.1.0 > .env" in script
     assert script.index("docker compose pull") < script.index("docker compose up -d")
-    assert "test -f energiezh.yaml" in script
+    assert "test -f fluzh.yaml" in script
 
 
 def test_valeurs_echappees(deploy: ModuleType) -> None:
     script = deploy.remote_script("mon dossier", "1.0; rm -rf /")
     assert "cd 'mon dossier'" in script
-    assert "ENERGIEZH_VERSION='1.0; rm -rf /'" in script
+    assert "FLUZH_VERSION='1.0; rm -rf /'" in script
 
 
 def test_le_fichier_compose_existe(deploy: ModuleType) -> None:

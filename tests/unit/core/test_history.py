@@ -5,11 +5,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from energiezh.adapters.storage.sqlite import SqliteHistoryStore
-from energiezh.core.history import HistoryService
-from energiezh.core.stats import Period
-from energiezh.domain import metrics as m
-from energiezh.ports.store import Reading, Sample
+from fluzh.adapters.storage.sqlite import SqliteHistoryStore
+from fluzh.core.history import HistoryService
+from fluzh.core.stats import Period
+from fluzh.domain import metrics as m
+from fluzh.ports.store import Reading, Sample
 
 PARIS = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 12, 8, 15, 0, tzinfo=PARIS)

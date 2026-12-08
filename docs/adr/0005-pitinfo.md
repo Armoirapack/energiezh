@@ -10,5 +10,5 @@ Utiliser le **PiTInfo** sur le port série matériel du Pi (`/dev/ttyAMA0`). Le 
 
 ## Conséquences
 - Aucun achat. L'application n'est pas concernée : seul le nom du port change dans la configuration.
-- Le compteur ne peut pas être branché sur le poste de dev. On développe avec le simulateur et des trames réelles enregistrées par `energiezh tic-dump --record`.
+- Le compteur ne peut pas être branché sur le poste de dev. On développe avec le simulateur et des trames réelles enregistrées par `fluzh tic-dump --record`.
 - À vérifier à la mise en service : la tenue des 9600 bauds du mode standard, grâce au taux d'erreur mesuré par `tic-dump`. Si le taux est trop élevé, on passera à une clé USB TIC, sans changer le code.

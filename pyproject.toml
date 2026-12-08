@@ -1,6 +1,6 @@
 [project]
-name = "energiezh"
-version = "0.4.0"
+name = "fluzh"
+version = "0.5.0"
 description = "Cerveau de gestion énergétique de la maison : Linky, production solaire, statistiques, notifications."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-energiezh = "energiezh.__main__:main"
+fluzh = "fluzh.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -35,7 +35,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/energiezh"]
+packages = ["src/fluzh"]
 
 # --- Qualité -------------------------------------------------------------
 [tool.ruff]
@@ -52,7 +52,7 @@ ban-relative-imports = "all"
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src/energiezh", "tests", "scripts"]
+files = ["src/fluzh", "tests", "scripts"]
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
@@ -71,7 +71,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["energiezh"]
+source = ["fluzh"]
 branch = true
 
 [tool.coverage.report]

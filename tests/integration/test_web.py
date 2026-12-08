@@ -8,18 +8,18 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from energiezh import __version__
-from energiezh.adapters.storage.sqlite import SqliteHistoryStore
-from energiezh.adapters.web.app import create_app
-from energiezh.core.config import AppConfig
-from energiezh.core.history import HistoryService
-from energiezh.core.live import LiveState
-from energiezh.core.runtime import Runtime
-from energiezh.domain import metrics as m
-from energiezh.domain.events import SourceState, SourceStatus
-from energiezh.domain.measurement import Measurement, Unit
-from energiezh.ports.source import Publisher
-from energiezh.ports.store import Reading, Sample
+from fluzh import __version__
+from fluzh.adapters.storage.sqlite import SqliteHistoryStore
+from fluzh.adapters.web.app import create_app
+from fluzh.core.config import AppConfig
+from fluzh.core.history import HistoryService
+from fluzh.core.live import LiveState
+from fluzh.core.runtime import Runtime
+from fluzh.domain import metrics as m
+from fluzh.domain.events import SourceState, SourceStatus
+from fluzh.domain.measurement import Measurement, Unit
+from fluzh.ports.source import Publisher
+from fluzh.ports.store import Reading, Sample
 from tests.conftest import NOW, fixed_clock
 
 

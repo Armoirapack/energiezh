@@ -4,6 +4,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.5.0] - 2026-12-08
+
+### Modifié
+- **Le projet s'appelle désormais Fluzh** (ADR 0007) : flux, flouze et breton. Le renommage est net, sans rétrocompatibilité : paquet et commande `fluzh`, configuration `fluzh.yaml`, variables `FLUZH_*`, base `fluzh.sqlite`, sauvegardes `fluzh-AAAA-MM-JJ.sqlite.gz` vers le dossier Drive `fluzh-sauvegardes`, image `ghcr.io/<propriétaire>/fluzh`, conteneur et dossier `fluzh` sur le Pi. La migration du Pi est décrite dans `docs/migration-fluzh.md`.
+- Nouvelles ADR 0008 (accès familial par fluzh.fr) et 0009 (notifications web), nouvelles specs 005 et 006, feuille de route revue.
+
 ## [0.4.0] - 2026-12-08
 
 ### Ajouté
@@ -92,6 +98,7 @@ Première version : affichage en temps réel du Linky et de l'onduleur Deye, en 
 - Workflow de release : image multi-architecture publiée sur GHCR et release GitHub.
 - Specs 000 (vision) et 001 (temps réel Linky + Deye), ADR 0001 à 0004.
 
-[Non publié]: https://github.com/Armoirapack/energiezh/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/Armoirapack/energiezh/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/Armoirapack/energiezh/releases/tag/v0.1.0
+[Non publié]: https://github.com/Armoirapack/fluzh/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Armoirapack/fluzh/compare/v0.4.0...v0.5.0
+[0.1.1]: https://github.com/Armoirapack/fluzh/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Armoirapack/fluzh/releases/tag/v0.1.0

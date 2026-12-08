@@ -6,12 +6,12 @@
 
 ## Objectif
 
-Consulter energiezh depuis l'iPhone, à la maison comme ailleurs, et l'installer sur l'écran d'accueil comme une application.
+Consulter fluzh depuis l'iPhone, à la maison comme ailleurs, et l'installer sur l'écran d'accueil comme une application.
 
 ## Solution
 
 - **Tailscale**, un réseau privé entre les appareils de l'utilisateur ([ADR 0006](../adr/0006-acces-distant-tailscale.md)). Rien n'est ouvert sur la box.
-- **Adresse HTTPS** fournie par `tailscale serve` : `https://energiezh.<tailnet>.ts.net`, sans numéro de port, avec un certificat valide.
+- **Adresse HTTPS** fournie par `tailscale serve` : `https://fluzh.<tailnet>.ts.net`, sans numéro de port, avec un certificat valide.
 - **Application web installable** : un manifeste, des icônes et des balises pour iOS. Depuis Safari : Partager → « Sur l'écran d'accueil ». L'application s'ouvre en plein écran, sans les barres de Safari.
 
 Installation : [guide de déploiement, § 9](../deploiement-raspberry.md#9-accès-depuis-lextérieur-tailscale).
@@ -26,6 +26,6 @@ Installation : [guide de déploiement, § 9](../deploiement-raspberry.md#9-accè
 
 ## Hors périmètre
 
-- **Authentification** : elle n'est pas nécessaire tant qu'energiezh ne fait que de la consultation dans le réseau privé. Elle sera faite avant le pilotage à distance des volets.
+- **Authentification** : elle n'est pas nécessaire tant qu'fluzh ne fait que de la consultation dans le réseau privé. Elle sera faite avant le pilotage à distance des volets.
 - Notifications : étape suivante.
 - Fonctionnement hors ligne (service worker).

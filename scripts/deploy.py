@@ -1,4 +1,4 @@
-"""Déploie une version d'energiezh sur le Raspberry Pi (image Docker publiée sur GHCR).
+"""Déploie une version d'fluzh sur le Raspberry Pi (image Docker publiée sur GHCR).
 
 Usage, depuis le poste de dev (macOS, Windows ou Linux, avec OpenSSH) :
 
@@ -23,8 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = ROOT / "deploy" / "docker-compose.yml"
-DEFAULT_HOST = "energie@energiezh.local"
-DEFAULT_DIR = "energiezh"
+DEFAULT_HOST = "energie@fluzh.local"
+DEFAULT_DIR = "fluzh"
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 
 
@@ -35,7 +35,7 @@ def project_version() -> str:
 
 
 def health_url(host: str, port: int = 8000) -> str:
-    """``energie@energiezh.local`` -> ``http://energiezh.local:8000/health``."""
+    """``energie@fluzh.local`` -> ``http://fluzh.local:8000/health``."""
     return f"http://{host.rsplit('@', 1)[-1]}:{port}/health"
 
 
@@ -47,9 +47,9 @@ def remote_script(directory: str, version: str) -> str:
         [
             "set -e",
             f"cd {d}",
-            "test -f energiezh.yaml || { echo 'energiezh.yaml absent sur le Pi' >&2; exit 3; }",
+            "test -f fluzh.yaml || { echo 'fluzh.yaml absent sur le Pi' >&2; exit 3; }",
             "mkdir -p data",
-            f"echo ENERGIEZH_VERSION={v} > .env",
+            f"echo FLUZH_VERSION={v} > .env",
             "docker compose pull --quiet",
             "docker compose up -d --remove-orphans",
         ]
@@ -84,7 +84,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dir", default=DEFAULT_DIR, help=f"dossier sur le Pi (~/{DEFAULT_DIR})")
     args = parser.parse_args(argv)
 
-    print(f"→ Déploiement d'energiezh {args.version} sur {args.host}")
+    print(f"→ Déploiement d'fluzh {args.version} sur {args.host}")
     if run(["ssh", *SSH_OPTIONS, args.host, f"mkdir -p {shlex.quote(args.dir)}"]) != 0:
         print("✗ Pi injoignable en SSH.", file=sys.stderr)
         return 1
@@ -108,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ]
         )
         return 1
-    print(f"✓ energiezh {args.version} est en service : {url.removesuffix('/health')}")
+    print(f"✓ fluzh {args.version} est en service : {url.removesuffix('/health')}")
     return 0
 
 

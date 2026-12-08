@@ -1,7 +1,7 @@
 import pytest
 
-from energiezh.adapters.deye.registers import BLOCKS, decode
-from energiezh.domain import metrics as m
+from fluzh.adapters.deye.registers import BLOCKS, decode
+from fluzh.domain import metrics as m
 from tests.conftest import NOW, deye_registers
 
 

@@ -1,9 +1,9 @@
 import asyncio
 
-from energiezh.core.live import LiveState
-from energiezh.core.runtime import Runtime
-from energiezh.domain.measurement import Measurement, Unit
-from energiezh.ports.source import Publisher
+from fluzh.core.live import LiveState
+from fluzh.core.runtime import Runtime
+from fluzh.domain.measurement import Measurement, Unit
+from fluzh.ports.source import Publisher
 from tests.conftest import NOW, wait_until
 
 

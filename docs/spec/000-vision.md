@@ -6,7 +6,7 @@
 
 ## Vision
 
-energiezh est le **cerveau énergétique de la maison**. Il observe la consommation, l'injection et la production solaire. Il conseille, puis à terme pilote les équipements, pour maximiser l'autoconsommation.
+fluzh est le **cerveau énergétique de la maison**. Il observe la consommation, l'injection et la production solaire. Il conseille, puis à terme pilote les équipements, pour maximiser l'autoconsommation.
 
 ## Installation concernée
 
@@ -43,7 +43,7 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | 2. Historique | Stockage SQLite, cumuls jour/mois/année à partir des index, graphiques | [002](002-historique.md) : livrée | 0.2.0, 0.2.1 |
 | 3. Accès distant et iPhone | Tailscale, HTTPS, application installable sur l'écran d'accueil | [003](003-acces-distant.md) : livrée, remplacée par 005 | 0.3.0 |
 | 4. Alertes | Moteur de règles, notifications ntfy | [004](004-alertes.md) : livrée | 0.4.0 |
-| 5. Renommage | energiezh devient Fluzh, migration du Pi | [ADR 0007](../adr/0007-nom-fluzh.md), [brief](../fluzh-brief.md) | 0.5.0 |
+| 5. Renommage | fluzh devient Fluzh, migration du Pi | [ADR 0007](../adr/0007-nom-fluzh.md), [brief](../fluzh-brief.md) | 0.5.0 |
 | 6. Accès familial | https://fluzh.fr, Cloudflare Tunnel et Access, identité vérifiée par l'application, retrait de Tailscale | [005](005-acces-familial.md) : à relire | 0.6.0 |
 | 7. Notifications web | Web Push à la place de ntfy, pour chaque membre de la famille | [006](006-notifications-web.md) : à relire | 0.7.0 |
 | 8. Prévisions | Prévision de production (Open-Meteo / Forecast.Solar), conseils de créneaux | à écrire | 0.8.0 |
@@ -55,7 +55,7 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | ID | Critère |
 |---|---|
 | SOC-01 | `GET /health` répond `200` avec `{"status": "ok", "version": "<version>"}`. |
-| SOC-02 | La configuration se lit dans un fichier YAML (option `--config` ou variable `ENERGIEZH_CONFIG`). Sans fichier, les valeurs par défaut s'appliquent. Toute clé inconnue ou valeur invalide est refusée avec un message clair. |
-| SOC-03 | `energiezh` démarre le serveur web sur l'hôte et le port configurés. Une configuration invalide arrête le programme avec le code retour 2. |
+| SOC-02 | La configuration se lit dans un fichier YAML (option `--config` ou variable `FLUZH_CONFIG`). Sans fichier, les valeurs par défaut s'appliquent. Toute clé inconnue ou valeur invalide est refusée avec un message clair. |
+| SOC-03 | `fluzh` démarre le serveur web sur l'hôte et le port configurés. Une configuration invalide arrête le programme avec le code retour 2. |
 | SOC-04 | La CI vérifie lint, formatage, typage et tests (couverture ≥ 80 %) sur Linux, macOS et Windows, et construit l'image Docker arm64. |
-| SOC-05 | Un tag `vX.Y.Z` publie l'image `ghcr.io/<propriétaire>/energiezh:X.Y.Z` (amd64 + arm64) et une release GitHub. Le tag doit correspondre à la version de `pyproject.toml`. |
+| SOC-05 | Un tag `vX.Y.Z` publie l'image `ghcr.io/<propriétaire>/fluzh:X.Y.Z` (amd64 + arm64) et une release GitHub. Le tag doit correspondre à la version de `pyproject.toml`. |

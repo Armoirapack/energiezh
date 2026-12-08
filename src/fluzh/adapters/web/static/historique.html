@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>Fluzh — historique</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Installation sur l'écran d'accueil (iPhone, Android, ordinateur) -->
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fluzh">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <header class="top">
+    <h1>Fluzh</h1>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Temps réel</a>
+      <a href="/historique" aria-current="page">Historique</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="filters" aria-label="Période affichée">
+      <div class="seg" role="group" aria-label="Vue">
+        <button type="button" data-view="jour" aria-pressed="true">Jour</button>
+        <button type="button" data-view="mois" aria-pressed="false">Mois</button>
+        <button type="button" data-view="annee" aria-pressed="false">Année</button>
+      </div>
+      <div class="stepper">
+        <button type="button" class="btn btn--icon" id="prev" aria-label="Période précédente">‹</button>
+        <h2 class="period-label" id="period-label" aria-live="polite">—</h2>
+        <button type="button" class="btn btn--icon" id="next" aria-label="Période suivante">›</button>
+      </div>
+      <button type="button" class="btn" id="today">Aujourd'hui</button>
+    </section>
+
+    <section class="kpis" id="kpis" aria-label="Bilan de la période"></section>
+    <p class="notice" id="notice" role="status"></p>
+
+    <article class="chart-card" id="chart-card">
+      <header class="chart-card__head">
+        <div>
+          <h2 id="chart-title">—</h2>
+          <p class="chart-card__sub" id="chart-sub"></p>
+        </div>
+        <ul class="legend" id="legend"></ul>
+      </header>
+      <div class="chart" id="chart">
+        <div class="tooltip" id="tooltip" hidden></div>
+      </div>
+      <details class="table-view">
+        <summary>Voir les données en tableau</summary>
+        <div class="scroll"><table id="table"></table></div>
+      </details>
+    </article>
+  </main>
+
+  <footer class="foot">
+    Énergies calculées à partir des index des compteurs, en heure locale.
+    Les puissances du Linky sont apparentes (VA), celles de l'onduleur en watts.
+  </footer>
+  <script src="/static/historique.js" defer></script>
+</body>
+</html>

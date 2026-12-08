@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from energiezh.adapters.notify.ntfy import NtfyNotifier
-from energiezh.domain.notification import Notification, Priority
+from fluzh.adapters.notify.ntfy import NtfyNotifier
+from fluzh.domain.notification import Notification, Priority
 
 
 class FakeOpener:
@@ -30,9 +30,9 @@ def test_publication_json() -> None:
     opener = FakeOpener()
     notifier = NtfyNotifier(
         "https://ntfy.example/",
-        "energiezh-secret",
+        "fluzh-secret",
         token="tk_abc",
-        click_url="https://energiezh.example.ts.net",
+        click_url="https://fluzh.example.ts.net",
         opener=opener,
     )
     notifier.send(Notification("Surplus solaire", "420 W", Priority.HIGH, ("sunny",)))
@@ -41,12 +41,12 @@ def test_publication_json() -> None:
     assert request.get_method() == "POST"
     assert request.get_header("Authorization") == "Bearer tk_abc"
     assert json.loads(request.data) == {  # type: ignore[arg-type]
-        "topic": "energiezh-secret",
+        "topic": "fluzh-secret",
         "title": "Surplus solaire",
         "message": "420 W",
         "priority": 4,
         "tags": ["sunny"],
-        "click": "https://energiezh.example.ts.net",
+        "click": "https://fluzh.example.ts.net",
     }
     assert timeout == 10.0
 

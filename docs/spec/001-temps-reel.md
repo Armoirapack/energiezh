@@ -67,7 +67,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | LNK-05 | Le simulateur TIC produit des trames valides selon un scénario choisi dans la configuration (`nuit`, `jour`, `injection`, `cycle`). Ses trames passent par le même décodage que le port série. L'interface signale clairement que les données sont simulées. |
 | LNK-06 | Les identifiants du compteur (`ADSC`, `ADCO`, `PRM`) n'apparaissent jamais en clair dans les journaux, l'API, la sortie de `tic-dump` ni dans les enregistrements de trames. |
 | LNK-08 | Avec `mode: auto` (par défaut), la source essaie le mode standard puis l'historique, et garde celui qui donne des trames. Si le compteur change de mode pendant le fonctionnement, par exemple quand Enedis le passe en standard, la source bascule seule. L'état « erreur » n'est signalé qu'après avoir essayé tous les modes sans succès. L'état affiche le mode en cours (« mode historique » / « mode standard »). |
-| LNK-07 | `energiezh tic-dump --port <port>` affiche les trames reçues. En mode `auto`, il essaie le mode standard puis l'historique. Il conclut par un bilan : mode détecté, injection disponible ou non, taux de lignes en erreur, pistes en l'absence de trame. Avec `--record`, il enregistre les trames anonymisées. |
+| LNK-07 | `fluzh tic-dump --port <port>` affiche les trames reçues. En mode `auto`, il essaie le mode standard puis l'historique. Il conclut par un bilan : mode détecté, injection disponible ou non, taux de lignes en erreur, pistes en l'absence de trame. Avec `--record`, il enregistre les trames anonymisées. |
 
 ### Deye (DEY)
 

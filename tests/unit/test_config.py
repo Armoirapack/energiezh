@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from energiezh.core.config import AppConfig, ConfigError, load_config
+from fluzh.core.config import AppConfig, ConfigError, load_config
 
 
 @pytest.mark.spec("SOC-02")
@@ -78,7 +78,7 @@ def test_sources_configurees(tmp_path: Path) -> None:
 
 
 def test_la_configuration_d_exemple_est_valide() -> None:
-    example = Path(__file__).parents[2] / "deploy" / "energiezh.example.yaml"
+    example = Path(__file__).parents[2] / "deploy" / "fluzh.example.yaml"
     cfg = load_config(example)
     assert cfg.linky is not None
     assert cfg.deye is not None

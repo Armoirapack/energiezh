@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from energiezh.domain.events import Event, SourceStatus
-from energiezh.domain.measurement import Measurement
+from fluzh.domain.events import Event, SourceStatus
+from fluzh.domain.measurement import Measurement
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = datetime(2026, 12, 7, 14, 41, 17, tzinfo=UTC)

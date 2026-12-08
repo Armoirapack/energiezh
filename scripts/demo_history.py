@@ -22,9 +22,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from energiezh.adapters.storage.sqlite import SqliteHistoryStore
-from energiezh.domain import metrics as m
-from energiezh.ports.store import Reading, Sample
+from fluzh.adapters.storage.sqlite import SqliteHistoryStore
+from fluzh.domain import metrics as m
+from fluzh.ports.store import Reading, Sample
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "data" / "demo.sqlite"
@@ -109,7 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         encoding="utf-8",
     )
     print(f"Base simulée : {args.out} ({args.days} jours, jusqu'à aujourd'hui inclus)")
-    print(f"Lancer : uv run energiezh --config {config}")
+    print(f"Lancer : uv run fluzh --config {config}")
     print("Puis ouvrir http://127.0.0.1:8001/historique")
     return 0
 

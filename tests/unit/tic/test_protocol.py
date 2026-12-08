@@ -1,6 +1,6 @@
 import pytest
 
-from energiezh.adapters.tic.protocol import (
+from fluzh.adapters.tic.protocol import (
     EOT,
     ETX,
     STX,

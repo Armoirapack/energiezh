@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from energiezh.core.alerts import (
+from fluzh.core.alerts import (
     DRIVE_MARKER,
     AlertContext,
     AlertEngine,
@@ -21,11 +21,11 @@ from energiezh.core.alerts import (
     QuietHours,
     SurplusRule,
 )
-from energiezh.core.live import LiveSnapshot, LiveState, LiveValue
-from energiezh.domain import metrics as m
-from energiezh.domain.events import SourceState, SourceStatus
-from energiezh.domain.measurement import Measurement, Unit
-from energiezh.domain.notification import Notification, Priority
+from fluzh.core.live import LiveSnapshot, LiveState, LiveValue
+from fluzh.domain import metrics as m
+from fluzh.domain.events import SourceState, SourceStatus
+from fluzh.domain.measurement import Measurement, Unit
+from fluzh.domain.notification import Notification, Priority
 
 PARIS = ZoneInfo("Europe/Paris")
 T0 = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)  # midi à Paris
@@ -247,13 +247,13 @@ def _touch(path: Path, at: datetime) -> None:
 def test_sauvegarde_en_retard(tmp_path: Path) -> None:
     rule = BackupRule(tmp_path, started_at=T0 - timedelta(days=10))
     assert rule.check(ctx()).message == "Aucune sauvegarde sur le Pi."
-    _touch(tmp_path / "energiezh-2026-06-15.sqlite.gz", T0 - timedelta(hours=8))
+    _touch(tmp_path / "fluzh-2026-06-15.sqlite.gz", T0 - timedelta(hours=8))
     assert not rule.check(ctx()).active  # pas de .drive-ok : Drive non surveillé
     _touch(tmp_path / DRIVE_MARKER, T0 - timedelta(hours=40))
     assert "Google Drive il y a 40 h" in rule.check(ctx()).message
     _touch(tmp_path / DRIVE_MARKER, T0 - timedelta(hours=7))
     assert not rule.check(ctx()).active
-    _touch(tmp_path / "energiezh-2026-06-15.sqlite.gz", T0 - timedelta(hours=50))
+    _touch(tmp_path / "fluzh-2026-06-15.sqlite.gz", T0 - timedelta(hours=50))
     assert "sauvegarde du Pi il y a 50 h" in rule.check(ctx()).message
 
 
@@ -287,7 +287,7 @@ async def test_service_demarrage_puis_regles(caplog: pytest.LogCaptureFixture) -
         notifier,
         live,
         PARIS,
-        startup=Notification("energiezh a démarré", "", Priority.LOW),
+        startup=Notification("Fluzh a démarré", "", Priority.LOW),
         clock=lambda: T0,
         interval_s=0.01,
     )
@@ -298,7 +298,7 @@ async def test_service_demarrage_puis_regles(caplog: pytest.LogCaptureFixture) -
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert [n.title for n in notifier.sent] == ["energiezh a démarré", "Surplus solaire"]
+    assert [n.title for n in notifier.sent] == ["Fluzh a démarré", "Surplus solaire"]
 
 
 @pytest.mark.spec("ALR-01")
@@ -308,7 +308,7 @@ async def test_service_echec_d_envoi_journalise(caplog: pytest.LogCaptureFixture
         Recorder(fail=True),
         LiveState(),
         PARIS,
-        startup=Notification("energiezh a démarré", ""),
+        startup=Notification("Fluzh a démarré", ""),
         interval_s=0.01,
     )
     task = asyncio.create_task(service.run())

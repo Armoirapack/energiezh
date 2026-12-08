@@ -1,11 +1,11 @@
 """Trames réelles enregistrées sur l'installation (Linky en mode historique, PiTInfo,
-Pi 3 B+) avec ``energiezh tic-dump --record`` ; identifiant du compteur anonymisé."""
+Pi 3 B+) avec ``fluzh tic-dump --record`` ; identifiant du compteur anonymisé."""
 
 import pytest
 
-from energiezh.adapters.tic.mapping import frame_to_measurements
-from energiezh.adapters.tic.protocol import FrameAssembler, TicMode, parse_frame
-from energiezh.domain import metrics as m
+from fluzh.adapters.tic.mapping import frame_to_measurements
+from fluzh.adapters.tic.protocol import FrameAssembler, TicMode, parse_frame
+from fluzh.domain import metrics as m
 from tests.conftest import FIXTURES, NOW
 
 RECORD = FIXTURES / "linky_historique_2026-12-07.tic"

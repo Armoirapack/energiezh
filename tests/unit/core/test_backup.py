@@ -10,9 +10,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from energiezh.adapters.storage.sqlite import SqliteHistoryStore
-from energiezh.core.backup import BackupService
-from energiezh.ports.store import Reading
+from fluzh.adapters.storage.sqlite import SqliteHistoryStore
+from fluzh.core.backup import BackupService
+from fluzh.ports.store import Reading
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -25,7 +25,7 @@ def reading(value: float) -> Reading:
 
 @pytest.fixture
 def store(tmp_path: Path) -> SqliteHistoryStore:
-    s = SqliteHistoryStore(tmp_path / "energiezh.sqlite")
+    s = SqliteHistoryStore(tmp_path / "fluzh.sqlite")
     s.write([], [reading(1234)])
     return s
 
@@ -41,7 +41,7 @@ def test_copie_compressee_et_restaurable(store: SqliteHistoryStore, tmp_path: Pa
     service = BackupService(store, tmp_path / "backups", PARIS)
     # 23 h 30 UTC le 7 = 0 h 30 le 8 à Paris : le nom porte la date locale
     path = service.backup_now(datetime(2026, 12, 7, 23, 30, tzinfo=UTC))
-    assert path.name == "energiezh-2026-12-08.sqlite.gz"
+    assert path.name == "fluzh-2026-12-08.sqlite.gz"
     conn = restore(path, tmp_path)
     assert conn.execute("SELECT value FROM readings").fetchall() == [(1234.0,)]
     assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
@@ -55,8 +55,8 @@ def test_seules_les_plus_recentes_sont_gardees(store: SqliteHistoryStore, tmp_pa
     for day in range(4):
         service.backup_now(start + timedelta(days=day))
     assert [p.name for p in service.backups()] == [
-        "energiezh-2026-12-03.sqlite.gz",
-        "energiezh-2026-12-04.sqlite.gz",
+        "fluzh-2026-12-03.sqlite.gz",
+        "fluzh-2026-12-04.sqlite.gz",
     ]
 
 
@@ -107,7 +107,7 @@ async def test_boucle_journalise_les_erreurs(
         if len(calls) > 1:
             await real_sleep(3600)
 
-    monkeypatch.setattr("energiezh.core.backup.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("fluzh.core.backup.asyncio.sleep", fake_sleep)
     now = datetime(2026, 12, 8, 2, 14, tzinfo=UTC)  # 3 h 14 à Paris
     service = BackupService(FailingStore(), tmp_path, PARIS, clock=lambda: now)
     with caplog.at_level(logging.ERROR):
@@ -133,7 +133,7 @@ async def test_boucle_ecrit_la_sauvegarde(
             await real_sleep(3600)
         done.set()
 
-    monkeypatch.setattr("energiezh.core.backup.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("fluzh.core.backup.asyncio.sleep", fake_sleep)
     service = BackupService(
         store, tmp_path / "b", PARIS, clock=lambda: datetime(2026, 12, 8, 3, tzinfo=UTC)
     )
@@ -145,4 +145,4 @@ async def test_boucle_ecrit_la_sauvegarde(
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert [p.name for p in service.backups()] == ["energiezh-2026-12-08.sqlite.gz"]
+    assert [p.name for p in service.backups()] == ["fluzh-2026-12-08.sqlite.gz"]

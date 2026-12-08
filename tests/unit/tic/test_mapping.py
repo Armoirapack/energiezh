@@ -1,9 +1,9 @@
 import pytest
 
-from energiezh.adapters.tic.mapping import frame_to_measurements
-from energiezh.adapters.tic.protocol import TicFrame, TicGroup, TicMode
-from energiezh.domain import metrics as m
-from energiezh.domain.measurement import Unit
+from fluzh.adapters.tic.mapping import frame_to_measurements
+from fluzh.adapters.tic.protocol import TicFrame, TicGroup, TicMode
+from fluzh.domain import metrics as m
+from fluzh.domain.measurement import Unit
 from tests.conftest import NOW
 
 

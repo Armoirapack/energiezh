@@ -7,9 +7,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from energiezh.adapters.storage.sqlite import SqliteHistoryStore
-from energiezh.core.history import HistoryService
-from energiezh.core.stats import Period
+from fluzh.adapters.storage.sqlite import SqliteHistoryStore
+from fluzh.core.history import HistoryService
+from fluzh.core.stats import Period
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_history.py"
 

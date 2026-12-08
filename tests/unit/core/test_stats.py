@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from energiezh.core.stats import EnergyBalance, Period, periods
+from fluzh.core.stats import EnergyBalance, Period, periods
 
 PARIS = ZoneInfo("Europe/Paris")
 

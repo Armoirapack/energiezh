@@ -1,0 +1,12 @@
+[Unit]
+Description=fluzh : copie des sauvegardes vers Google Drive, chaque nuit
+
+[Timer]
+# fluzh écrit sa sauvegarde à 3 h 15 ; on l'envoie après.
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=10min
+# Rattrape la copie manquée si le Pi était éteint.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -3,14 +3,14 @@ from typing import Any
 
 import pytest
 
-from energiezh import __main__ as entry
-from energiezh.adapters.tic.dump import DumpStats
+from fluzh import __main__ as entry
+from fluzh.adapters.tic.dump import DumpStats
 
 
 @pytest.fixture
 def uvicorn_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
-    monkeypatch.setattr("energiezh.__main__.uvicorn.run", lambda app, **kw: calls.append(kw))
+    monkeypatch.setattr("fluzh.__main__.uvicorn.run", lambda app, **kw: calls.append(kw))
     return calls
 
 
@@ -48,7 +48,7 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exc:
         entry.main(["--version"])
     assert exc.value.code == 0
-    assert "energiezh" in capsys.readouterr().out
+    assert "fluzh" in capsys.readouterr().out
 
 
 @pytest.mark.spec("LNK-07")
@@ -61,7 +61,7 @@ def test_commande_tic_dump(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
         calls.append((modes, duration, rest))
         return DumpStats(frames_ok=1)
 
-    monkeypatch.setattr("energiezh.adapters.tic.dump.dump", fake_dump)
+    monkeypatch.setattr("fluzh.adapters.tic.dump.dump", fake_dump)
     assert entry.main(["tic-dump", "--port", "/dev/null", "--duration", "2"]) == 0
     assert entry.main(["tic-dump", "--port", "x", "--mode", "historique",
                        "--record", str(tmp_path / "r.tic")]) == 0  # fmt: skip
@@ -75,7 +75,7 @@ def test_tic_dump_port_absent(capsys: pytest.CaptureFixture[str]) -> None:
     assert "impossible" in capsys.readouterr().err
 
 
-NTFY_CONFIG = "notifications:\n  ntfy:\n    topic: energiezh-test\n"
+NTFY_CONFIG = "notifications:\n  ntfy:\n    topic: fluzh-test\n"
 
 
 @pytest.mark.spec("ALR-09")
@@ -84,12 +84,12 @@ def test_notify_test_envoie(
 ) -> None:
     sent: list[Any] = []
     monkeypatch.setattr(
-        "energiezh.adapters.notify.ntfy.NtfyNotifier.send", lambda self, n: sent.append(n)
+        "fluzh.adapters.notify.ntfy.NtfyNotifier.send", lambda self, n: sent.append(n)
     )
     f = tmp_path / "c.yaml"
     f.write_text(NTFY_CONFIG, encoding="utf-8")
     assert entry.main(["--config", str(f), "notify-test"]) == 0
-    assert sent[0].title == "Essai energiezh"
+    assert sent[0].title == "Essai Fluzh"
     assert "envoyée" in capsys.readouterr().out
 
 
@@ -98,7 +98,7 @@ def test_notify_test_echec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     def fail(self: object, n: object) -> None:
         raise OSError("ntfy injoignable")
 
-    monkeypatch.setattr("energiezh.adapters.notify.ntfy.NtfyNotifier.send", fail)
+    monkeypatch.setattr("fluzh.adapters.notify.ntfy.NtfyNotifier.send", fail)
     f = tmp_path / "c.yaml"
     f.write_text(NTFY_CONFIG, encoding="utf-8")
     assert entry.main(["--config", str(f), "notify-test"]) == 1
