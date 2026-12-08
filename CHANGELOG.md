@@ -5,6 +5,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 ## [Non publié]
 
 ### Corrigé
+- Windows : ajout de la dépendance `tzdata` (base des fuseaux horaires absente du système, détecté par la CI).
 - Port série du Raspberry Pi : réouverture automatique quand il reste bloqué sur des octets nuls après un changement de vitesse (`tic-dump` en mode `auto` échouait une fois sur trois environ).
 
 ### Ajouté
