@@ -1,6 +1,6 @@
 [project]
 name = "energiezh"
-version = "0.3.0"
+version = "0.3.1"
 description = "Cerveau de gestion énergétique de la maison : Linky, production solaire, statistiques, notifications."
 readme = "README.md"
 requires-python = ">=3.12"

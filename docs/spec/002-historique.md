@@ -43,6 +43,9 @@ Conserver l'historique des mesures et calculer les bilans **journaliers, mensuel
 storage:
   path: /data/energiezh.sqlite   # facultatif
   sample_retention_days: 400
+  backup_enabled: true           # sauvegarde nocturne (HIS-07)
+  backup_hour: 3                 # 3 h 15, heure locale
+  backup_keep: 2
 timezone: Europe/Paris
 ```
 
@@ -57,6 +60,8 @@ timezone: Europe/Paris
 | HIS-03 | Un index qui **diminue**, ou qui augmente plus vite que physiquement possible (plus de 36 kW en moyenne depuis la valeur précédente), est **rejeté** et compté. Après 20 rejets consécutifs, la nouvelle valeur est acceptée comme nouvelle référence (cas d'un compteur remplacé), avec un avertissement dans le journal. |
 | HIS-04 | À l'arrêt de l'application, les minutes en cours et le dernier index sont écrits : aucune perte lors d'une mise à jour. |
 | HIS-05 | Les données minute plus anciennes que `sample_retention_days` sont supprimées une fois par jour. Les relevés d'index ne sont jamais supprimés. |
+| HIS-07 | Chaque nuit à `backup_hour` h 15, heure locale (3 h 15 par défaut), une copie cohérente de la base est écrite et compressée dans `backup_dir` (défaut : dossier `backups` à côté de la base), sous le nom `energiezh-AAAA-MM-JJ.sqlite.gz`. L'enregistrement continue pendant la copie. Seules les `backup_keep` copies les plus récentes sont gardées (2 par défaut). Une erreur est journalisée, et l'application continue. |
+| HIS-08 | Hors de l'application : chaque nuit à 4 h, le Pi envoie ces copies sur Google Drive (rclone, accès limité aux fichiers créés par rclone) et en garde les 7 plus récentes. On compte des fichiers et non des jours : si energiezh s'arrête, les anciennes copies restent ([guide § 10](../deploiement-raspberry.md#10-sauvegarde-sur-google-drive)). |
 | HIS-06 | L'enregistrement n'interrompt jamais l'application : une erreur d'écriture est journalisée, et les données sont gardées en mémoire pour la tentative suivante (dans une limite de 24 h). |
 
 ### Statistiques (STA)

@@ -44,6 +44,11 @@ class StorageConfig(_Strict):
     enabled: bool = True
     path: Path | None = None  # défaut : $ENERGIEZH_DATA_DIR/energiezh.sqlite (./data en dev)
     sample_retention_days: int = Field(default=400, ge=1)
+    # Sauvegarde nocturne (HIS-07) ; défaut : dossier « backups » à côté de la base
+    backup_enabled: bool = True
+    backup_dir: Path | None = None
+    backup_hour: int = Field(default=3, ge=0, le=23)  # heure locale
+    backup_keep: int = Field(default=2, ge=1)
 
 
 class AppConfig(_Strict):

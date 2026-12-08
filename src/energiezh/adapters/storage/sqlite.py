@@ -48,7 +48,8 @@ class SqliteHistoryStore:
     """Implémente ``HistoryStore``. Utilisable depuis plusieurs threads (verrou interne)."""
 
     def __init__(self, path: Path | str) -> None:
-        if str(path) != ":memory:":
+        self._path = None if str(path) == ":memory:" else Path(path)
+        if self._path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(path), check_same_thread=False)
         self._lock = threading.Lock()
@@ -135,6 +136,27 @@ class SqliteHistoryStore:
         with self._lock, self._conn:
             cursor = self._conn.execute("DELETE FROM samples WHERE ts < ?", (_epoch(ts),))
         return cursor.rowcount
+
+    def backup(self, dest: Path) -> None:
+        """Copie cohérente (API de sauvegarde SQLite).
+
+        Pour un fichier, la copie passe par une connexion à part, en lecture seule : grâce
+        au mode WAL, l'enregistrement continue pendant ce temps.
+        """
+        dest.unlink(missing_ok=True)
+        target = sqlite3.connect(dest)
+        try:
+            if self._path is None:
+                with self._lock:
+                    self._conn.backup(target)
+            else:
+                source = sqlite3.connect(f"{self._path.resolve().as_uri()}?mode=ro", uri=True)
+                try:
+                    source.backup(target, pages=1024)
+                finally:
+                    source.close()
+        finally:
+            target.close()
 
     def close(self) -> None:
         with self._lock:

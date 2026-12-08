@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Protocol
 
 
@@ -39,6 +40,12 @@ class SamplePoint:
     avg: float
     min: float
     max: float
+
+
+class SupportsBackup(Protocol):
+    def backup(self, dest: Path) -> None:
+        """Copie cohérente de toute la base dans ``dest``, sans bloquer les écritures."""
+        ...
 
 
 class HistoryStore(Protocol):

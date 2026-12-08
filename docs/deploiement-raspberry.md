@@ -199,6 +199,42 @@ Choix expliqué dans l'[ADR 0006](adr/0006-acces-distant-tailscale.md). Une seul
 
 Vérifier : `tailscale status` (appareils connectés), `tailscale serve status` (relais HTTPS).
 
+## 10. Sauvegarde sur Google Drive
+
+Chaque nuit à 3 h 15, energiezh écrit une copie compressée de sa base dans `~/energiezh/data/backups` (critère HIS-07). À 4 h, le Pi l'envoie sur Google Drive avec rclone, dans le dossier `energiezh-sauvegardes`, et y garde les 7 plus récentes (HIS-08). L'accès de rclone est limité aux fichiers qu'il a créés (`scope=drive.file`).
+
+Mise en place, une seule fois :
+
+1. **rclone sur le Pi** : `sudo apt-get install -y rclone`.
+2. **Autorisation Google, depuis un ordinateur avec un navigateur** (le Pi n'en a pas). Installer rclone depuis rclone.org, puis :
+   ```sh
+   RCLONE_CONFIG=/tmp/rclone-pi.conf rclone config create gdrive drive scope=drive.file
+   ssh energie@energiezh.local 'mkdir -p ~/.config/rclone && umask 077 && cat > ~/.config/rclone/rclone.conf' < /tmp/rclone-pi.conf
+   rm /tmp/rclone-pi.conf
+   ```
+   Ce fichier contient la clé d'accès au Drive : il ne doit rester nulle part ailleurs que sur le Pi.
+3. **Copie programmée**, depuis la racine du dépôt :
+   ```sh
+   scp deploy/sauvegarde/energiezh-sauvegarde.sh energie@energiezh.local:energiezh/
+   scp deploy/sauvegarde/energiezh-sauvegarde.{service,timer} energie@energiezh.local:/tmp/
+   ssh energie@energiezh.local 'sudo mv /tmp/energiezh-sauvegarde.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now energiezh-sauvegarde.timer'
+   ```
+
+Vérifier :
+- copies du Pi : `ls -l ~/energiezh/data/backups` ;
+- copies sur le Drive : `rclone lsl gdrive:energiezh-sauvegardes` ;
+- dernier envoi : `systemctl status energiezh-sauvegarde` ou `journalctl -u energiezh-sauvegarde` ;
+- prochain envoi : `systemctl list-timers energiezh-sauvegarde.timer`.
+
+**Restaurer** (carte SD remplacée, par exemple) : réinstaller le Pi (§ 1 à 4 bis), puis télécharger la dernière copie du Drive. Le conteneur doit être arrêté pendant la restauration :
+```sh
+cd ~/energiezh && docker compose stop
+rclone copy gdrive:energiezh-sauvegardes/energiezh-AAAA-MM-JJ.sqlite.gz /tmp/
+gunzip -c /tmp/energiezh-AAAA-MM-JJ.sqlite.gz > data/energiezh.sqlite
+rm -f data/energiezh.sqlite-wal data/energiezh.sqlite-shm
+docker compose start
+```
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

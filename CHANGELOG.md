@@ -4,6 +4,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.3.1] - 2026-12-08
+
+### Ajouté
+- **Sauvegarde nocturne de l'historique** (HIS-07) : à 3 h 15, copie cohérente et compressée de la base dans `data/backups`, les 2 plus récentes gardées. L'enregistrement continue pendant la copie.
+- **Copie sur Google Drive** (HIS-08) : script et minuterie systemd pour le Pi (`deploy/sauvegarde/`), avec rclone. 7 copies gardées. Procédures d'installation et de restauration : guide de déploiement, § 10.
+- Configuration : `storage.backup_enabled`, `backup_dir`, `backup_hour`, `backup_keep`.
+
 ## [0.3.0] - 2026-12-08
 
 ### Ajouté

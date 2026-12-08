@@ -6,6 +6,9 @@ timezone: Europe/Paris   # bornes des jours, mois et années des statistiques
 storage:
   enabled: true
   sample_retention_days: 400   # courbes minute ; les index sont gardés sans limite
+  backup_enabled: true         # copie compressée chaque nuit dans data/backups
+  backup_hour: 3               # à 3 h 15 (heure locale)
+  backup_keep: 2               # copies gardées sur le Pi (Google Drive : voir le guide § 10)
 
 web:
   host: 0.0.0.0   # 0.0.0.0 = accessible depuis le réseau local (obligatoire dans Docker)

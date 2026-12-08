@@ -10,6 +10,7 @@ from energiezh.adapters.storage.sqlite import SqliteHistoryStore
 from energiezh.adapters.tic.protocol import TicMode
 from energiezh.adapters.tic.serial_source import TicSerialSource, serial_opener
 from energiezh.adapters.tic.simulator import Scenario, TicSimulatorSource
+from energiezh.core.backup import BackupService
 from energiezh.core.bus import EventBus
 from energiezh.core.config import AppConfig
 from energiezh.core.history import HistoryService
@@ -54,6 +55,12 @@ def storage_path(config: AppConfig) -> Path:
     return Path(os.environ.get(ENV_DATA_DIR, "data")) / "energiezh.sqlite"
 
 
+def backup_dir(config: AppConfig) -> Path:
+    if config.storage.backup_dir is not None:
+        return config.storage.backup_dir
+    return storage_path(config).parent / "backups"
+
+
 def build_runtime(config: AppConfig) -> tuple[Runtime, HistoryService | None]:
     """Assemble sources, état en direct et, si activé, l'historique (enregistreur + service)."""
     max_age = {LINKY: timedelta(minutes=2)}  # WEB-04
@@ -70,5 +77,15 @@ def build_runtime(config: AppConfig) -> tuple[Runtime, HistoryService | None]:
         recorder = Recorder(store, retention_days=config.storage.sample_retention_days)
         bus.add_listener(recorder.on_event)
         services.append(recorder)
+        if config.storage.backup_enabled:
+            services.append(
+                BackupService(
+                    store,
+                    backup_dir(config),
+                    config.tz,
+                    hour=config.storage.backup_hour,
+                    keep=config.storage.backup_keep,
+                )
+            )
         history = HistoryService(store, config.tz, linky_source=LINKY, production_source=DEYE)
     return Runtime(build_sources(config), live, bus, services), history
