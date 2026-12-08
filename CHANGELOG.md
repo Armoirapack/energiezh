@@ -4,6 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.3.0] - 2026-12-08
+
+### Ajouté
+- **Accès depuis l'extérieur (spec 003)** par Tailscale : energiezh est accessible depuis l'iPhone partout, en HTTPS, sans rien ouvrir sur la box (ADR 0006, guide de déploiement § 9).
+- **Installable sur l'écran d'accueil** : manifeste, icône (soleil, maison et éclair) et ouverture en plein écran sur iPhone.
+
+### Modifié
+- Feuille de route : l'accès distant devient l'étape 3, les alertes passent en 4 et les prévisions en 5.
+
 ## [0.2.1] - 2026-12-08
 
 Fin de l'étape 2 (historique) : les pages.

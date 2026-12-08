@@ -178,6 +178,27 @@ En cas d'échec, il affiche les derniers journaux du conteneur. Options : `--hos
 - journaux en direct : `docker logs -f energiezh` ;
 - redémarrer : `cd ~/energiezh && docker compose restart`.
 
+## 9. Accès depuis l'extérieur (Tailscale)
+
+Choix expliqué dans l'[ADR 0006](adr/0006-acces-distant-tailscale.md). Une seule fois :
+
+1. **Sur l'iPhone** : installer l'app Tailscale et créer le compte (Apple ou Google).
+2. **Sur le Pi**, avec le dépôt officiel Debian :
+   ```sh
+   . /etc/os-release
+   curl -fsSL https://pkgs.tailscale.com/stable/debian/$VERSION_CODENAME.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+   curl -fsSL https://pkgs.tailscale.com/stable/debian/$VERSION_CODENAME.tailscale-keyring.list | sudo tee /etc/apt/sources.list.d/tailscale.list
+   sudo apt-get update && sudo apt-get install -y tailscale
+   sudo tailscale up --hostname=energiezh   # affiche un lien à ouvrir pour rattacher le Pi au compte
+   ```
+3. **Dans la console** (https://login.tailscale.com/admin) :
+   - Machines → energiezh → … → **Disable key expiry** (sinon, déconnexion au bout de 180 jours) ;
+   - DNS → **HTTPS Certificates** → Enable.
+4. **Adresse HTTPS** : `sudo tailscale serve --bg 8000`. Au premier lancement, Tailscale donne un lien pour autoriser « Serve » sur le compte. Le réglage est permanent : il survit aux redémarrages et aux mises à jour d'energiezh.
+5. **Sur l'iPhone**, dans Safari : `https://energiezh.<tailnet>.ts.net` (le nom exact est donné par `tailscale serve status`), puis Partager → **Sur l'écran d'accueil**.
+
+Vérifier : `tailscale status` (appareils connectés), `tailscale serve status` (relais HTTPS).
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

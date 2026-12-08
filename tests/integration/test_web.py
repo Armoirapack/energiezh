@@ -77,6 +77,19 @@ def test_page_d_accueil_et_fichiers_statiques(client: TestClient) -> None:
     assert client.get("/static/style.css").status_code == 200
 
 
+@pytest.mark.spec("IPH-01")
+def test_installable_sur_l_ecran_d_accueil(client: TestClient) -> None:
+    manifest = client.get("/static/manifest.json").json()
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == "/"
+    for icon in manifest["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    for page in ("/", "/historique"):
+        html = client.get(page).text
+        assert '<link rel="manifest" href="/static/manifest.json">' in html
+        assert client.get("/static/icons/apple-touch-icon.png").status_code == 200
+
+
 @pytest.mark.spec("PAG-01")
 def test_page_historique(client: TestClient) -> None:
     page = client.get("/historique")
