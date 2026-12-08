@@ -60,7 +60,8 @@ function renderHero(imp, exp, prod) {
     $("hero-title").textContent = `☀️ Vous injectez ${fmt(exp.value)} VA dans le réseau`;
     $("hero-hint").textContent = "Bon moment pour lancer le lave-linge, le lave-vaisselle ou la charge du VE.";
   } else if (!exp && imp.value === 0 && fresh(prod) && prod.value > SURPLUS_MIN_W) {
-    // Linky en mode historique : l'injection n'est pas mesurée, mais un soutirage nul
+    // Injection non transmise par le Linky (mode historique, ou compteur non paramétré
+    // en producteur) : un soutirage nul
     // avec de la production signifie que le surplus part dans le réseau.
     hero.className = "hero hero--export";
     $("hero-title").textContent = "☀️ Vous ne tirez rien du réseau";
@@ -84,7 +85,7 @@ function render(data) {
   setValue("v-production", prod);
   const noExport = imp && !exp;
   if (noExport) $("v-export").textContent = "n/d";
-  $("n-export").textContent = noExport ? "Non mesurée : Linky en mode historique" : "";
+  $("n-export").textContent = noExport ? "Non transmise par le Linky (réglage Enedis)" : "";
   const house = $("v-house");
   house.textContent = fmt(data.house_consumption);
   house.classList.toggle("stale", data.house_consumption == null);

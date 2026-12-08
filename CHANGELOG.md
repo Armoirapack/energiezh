@@ -4,6 +4,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.1.1] - 2026-12-08
+
+### Corrigé
+- Carte « Injection » : le message « Linky en mode historique » devient « Non transmise par le Linky (réglage Enedis) », juste aussi en mode standard sans paramétrage producteur.
+- `tic-dump` : message plus précis quand `SINSTI` est absent.
+
 ### Ajouté
 - Commande de déploiement `uv run scripts/deploy.py [--version X.Y.Z]` : met à jour le Raspberry Pi avec l'image GHCR et vérifie `/health`.
 - `docker-compose.yml` prêt pour le PiTInfo (`/dev/ttyAMA0`), journaux limités à 30 Mo, heure locale.
@@ -31,5 +37,6 @@ Première version : affichage en temps réel du Linky et de l'onduleur Deye, en 
 - Workflow de release : image multi-architecture publiée sur GHCR et release GitHub.
 - Specs 000 (vision) et 001 (temps réel Linky + Deye), ADR 0001 à 0004.
 
-[Non publié]: https://github.com/Armoirapack/energiezh/compare/v0.1.0...HEAD
+[Non publié]: https://github.com/Armoirapack/energiezh/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Armoirapack/energiezh/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Armoirapack/energiezh/releases/tag/v0.1.0

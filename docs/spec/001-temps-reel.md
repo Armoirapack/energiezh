@@ -13,7 +13,10 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 ### Linky — TIC
 
 - Lecture par une carte **PiTInfo** sur le port série du Pi 3 B+ (`/dev/serial0`, soit `/dev/ttyAMA0` avec le Bluetooth désactivé). Une clé USB TIC reste possible (`/dev/ttyTIC` sur le Pi, `/dev/cu.usbserial-*` sur Mac, `COMx` sous Windows), sans changement de code.
-- **Constat du 2026-12-07 : le compteur de l'installation est en mode historique.** Réception propre avec le PiTInfo (0 % d'erreur sur 200 lignes). En attendant le passage en standard, pas de données d'injection.
+- **Constats sur l'installation :**
+  - 2026-12-07 : compteur en mode historique, réception propre avec le PiTInfo (0 % d'erreur sur 200 lignes).
+  - 2026-12-08 à 00:00 : passage en mode standard, détecté et suivi automatiquement (LNK-08). Mais `SINSTI` et `EAIT` sont **absents** : le compteur n'est pas paramétré en producteur, alors que son écran affiche un index d'injection (1 416 kWh). Le paramétrage est demandé à Enedis.
+  - Avec le PiTInfo à 9600 bauds, environ 20 % des lignes sont rejetées par la somme de contrôle (bits 1 → 0). Elles sont ignorées sans fausser les valeurs. Une clé USB TIC est envisagée si nécessaire.
 - **Mode standard** (9600 bauds, 7E1) requis pour l'injection. Le mode historique (1200 bauds, 7E1) est décodé, mais il ne fournit pas l'injection.
 - Champs utilisés (mode standard) :
 
@@ -82,7 +85,7 @@ Voir d'un coup d'œil, sur une page web, si la maison **consomme du réseau** ou
 | WEB-02 | Un indicateur montre l'état : **vert** = injection, **rouge** = soutirage. |
 | WEB-03 | La page se met à jour sans rechargement (WebSocket), moins de 3 s après la réception d'une mesure. |
 | WEB-04 | Une donnée de plus de 2 minutes (TIC) ou 3 minutes (Deye) est signalée « périmée ». |
-| WEB-06 | Linky en mode historique (injection non mesurée) : la carte injection affiche « n/d » avec une explication. Si le soutirage est nul et que la production dépasse 50 W, le bandeau est vert : « Vous ne tirez rien du réseau », avec le surplus probablement injecté. La consommation de la maison vaut soutirage + production quand on soutire ; elle est inconnue quand le soutirage est nul. *Hypothèse à vérifier par une journée ensoleillée : en mode historique, `PAPP` vaut 0 quand on injecte.* |
+| WEB-06 | Injection non transmise par le Linky (mode historique, ou mode standard sans paramétrage producteur) : la carte injection affiche « n/d » avec une explication. Si le soutirage est nul et que la production dépasse 50 W, le bandeau est vert : « Vous ne tirez rien du réseau », avec le surplus probablement injecté. La consommation de la maison vaut soutirage + production quand on soutire ; elle est inconnue quand le soutirage est nul. *Hypothèse à vérifier par une journée ensoleillée : la puissance soutirée (`PAPP` / `SINSTS`) vaut 0 quand on injecte.* |
 | WEB-05 | `GET /api/live` renvoie en JSON la dernière valeur de chaque métrique, avec son horodatage. |
 
 ## Architecture

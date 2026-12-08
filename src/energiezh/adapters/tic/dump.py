@@ -130,7 +130,11 @@ def _report(stats: DumpStats, out: TextIO) -> None:
     elif stats.has_export:
         print("✅ Injection disponible (SINSTI présent).", file=out)
     else:
-        print("(i) SINSTI absent : compteur sans contrat de production ?", file=out)
+        print(
+            "(i) SINSTI absent : compteur non paramétré en producteur "
+            "(réglage à demander à Enedis).",
+            file=out,
+        )
     if rate > 1:
         print("⚠️  Taux d'erreur élevé : câble trop long ou parasité, ou interface trop lente.",
               file=out)  # fmt: skip
