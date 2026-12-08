@@ -194,7 +194,7 @@ Choix expliqué dans l'[ADR 0006](adr/0006-acces-distant-tailscale.md). Une seul
 3. **Dans la console** (https://login.tailscale.com/admin) :
    - Machines → fluzh → … → **Disable key expiry** (sinon, déconnexion au bout de 180 jours) ;
    - DNS → **HTTPS Certificates** → Enable.
-4. **Adresse HTTPS** : `sudo tailscale serve --bg 8000`. Au premier lancement, Tailscale donne un lien pour autoriser « Serve » sur le compte. Le réglage est permanent : il survit aux redémarrages et aux mises à jour d'fluzh.
+4. **Adresse HTTPS** : `sudo tailscale serve --bg 8000`. Au premier lancement, Tailscale donne un lien pour autoriser « Serve » sur le compte. Le réglage est permanent : il survit aux redémarrages et aux mises à jour de Fluzh.
 5. **Sur l'iPhone**, dans Safari : `https://fluzh.<tailnet>.ts.net` (le nom exact est donné par `tailscale serve status`), puis Partager → **Sur l'écran d'accueil**.
 
 Vérifier : `tailscale status` (appareils connectés), `tailscale serve status` (relais HTTPS).

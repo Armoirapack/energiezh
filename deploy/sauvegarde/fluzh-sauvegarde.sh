@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copie les sauvegardes nocturnes d'fluzh vers Google Drive (rclone), puis garde
+# Copie les sauvegardes nocturnes de Fluzh vers Google Drive (rclone), puis garde
 # les KEEP plus récentes. On compte des fichiers, pas des jours : si fluzh s'arrête,
 # les anciennes copies restent. Lancé chaque nuit par fluzh-sauvegarde.timer.
 set -eu

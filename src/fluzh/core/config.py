@@ -6,7 +6,14 @@ from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -23,6 +30,44 @@ class _Strict(BaseModel):
 class WebConfig(_Strict):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
+
+
+class AuthConfig(_Strict):
+    """Contrôle d'accès (spec 005). ``none`` : développement uniquement (FAM-04)."""
+
+    mode: Literal["none", "cloudflare_access"] = "none"
+    team_domain: str | None = Field(
+        default=None, pattern=r"^[a-z0-9-]+\.cloudflareaccess\.com$"
+    )  # ex. maison.cloudflareaccess.com
+    audience: str | None = Field(default=None, min_length=16)  # étiquette AUD de l'application
+    allowed_emails: tuple[str, ...] = ()  # mêmes adresses que la règle Access (FAM-02)
+
+    @field_validator("allowed_emails")
+    @classmethod
+    def _normalized(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        emails = tuple(e.strip().lower() for e in value)
+        bad = [e for e in emails if "@" not in e or e.startswith("@") or e.endswith("@")]
+        if bad:
+            raise ValueError(f"adresses invalides : {', '.join(bad)}")
+        return emails
+
+    @model_validator(mode="after")
+    def _complete_when_enabled(self) -> "AuthConfig":
+        if self.mode == "cloudflare_access":
+            missing = [
+                name
+                for name, val in (
+                    ("team_domain", self.team_domain),
+                    ("audience", self.audience),
+                    ("allowed_emails", self.allowed_emails),
+                )
+                if not val
+            ]
+            if missing:
+                raise ValueError(
+                    f"auth.mode cloudflare_access : à renseigner : {', '.join(missing)}"
+                )
+        return self
 
 
 class LinkyConfig(_Strict):
@@ -81,6 +126,7 @@ class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
     timezone: str = "Europe/Paris"
     web: WebConfig = WebConfig()
+    auth: AuthConfig = AuthConfig()
     storage: StorageConfig = StorageConfig()
     notifications: NotificationsConfig = NotificationsConfig()
     linky: LinkyConfig | None = None

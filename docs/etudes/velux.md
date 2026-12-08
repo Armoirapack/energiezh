@@ -9,7 +9,7 @@
 Faire piloter les volets roulants Velux par fluzh :
 
 - **automatiquement** : protéger de la chaleur l'été, capter le soleil l'hiver, fermer la nuit, protéger des intempéries ;
-- **manuellement**, depuis la page d'fluzh, **à la maison comme à distance**.
+- **manuellement**, depuis la page de Fluzh, **à la maison comme à distance**.
 
 ## 2. Installation concernée
 
@@ -30,7 +30,7 @@ Conséquences :
 
 | ID | Exigence |
 |---|---|
-| EX-1 | Ouvrir, fermer ou régler la position de chaque volet depuis la page d'fluzh, à la maison et à distance |
+| EX-1 | Ouvrir, fermer ou régler la position de chaque volet depuis la page de Fluzh, à la maison et à distance |
 | EX-2 | Automatismes décrits au §6, réglables sans modifier le code |
 | EX-3 | **Ne jamais être indispensable** : si fluzh est arrêté, les volets restent pilotables par l'app Velux Active (y compris à distance, via le cloud Velux) et par les télécommandes |
 | EX-4 | Respecter le pilotage manuel : un volet bougé à la main n'est pas contredit (§6, R7) |
@@ -113,7 +113,7 @@ Les règles sont évaluées par ordre de **priorité** : la première qui s'appl
 | La position réelle est-elle remontée, et les mouvements manuels signalés en direct ? | Règle R7, affichage | Relecture périodique des positions |
 | Le niveau de batterie des volets est-il disponible ? | Quota adapté à la batterie | Quota fixe (§6) |
 | Stabilité de l'appairage HomeKit sur plusieurs jours | Fiabilité | Reconnexion automatique ; sinon option B |
-| **Programmes existants dans l'app Velux Active ou l'app Maison** | Conflit avec les règles d'fluzh | **Les désactiver** avant le mode actif |
+| **Programmes existants dans l'app Velux Active ou l'app Maison** | Conflit avec les règles de Fluzh | **Les désactiver** avant le mode actif |
 | Retour arrière | Pouvoir rendre le hub à l'app Maison | Retirer l'appairage fluzh, puis réappairer dans l'app Maison avec le code de l'étiquette |
 
 ## 8. Découpage proposé

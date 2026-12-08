@@ -12,6 +12,10 @@ dependencies = [
   "pyserial>=3.5",
   "pysolarmanv5>=3.0.6",
   "tzdata>=2026.6",
+  "pyjwt[crypto]>=2.10",  # jetons Cloudflare Access (spec 005)
+  # cryptography ne publie plus de roues pour les Mac Intel depuis la 49 : version figée pour eux seuls.
+  "cryptography>=46.0.3,<49 ; platform_machine == 'x86_64' and sys_platform == 'darwin'",
+  "cryptography>=51 ; platform_machine != 'x86_64' or sys_platform != 'darwin'",
 ]
 
 [project.scripts]
