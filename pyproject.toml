@@ -52,7 +52,7 @@ ban-relative-imports = "all"
 [tool.mypy]
 strict = true
 python_version = "3.12"
-packages = ["energiezh", "tests"]
+files = ["src/energiezh", "tests", "scripts"]
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
 

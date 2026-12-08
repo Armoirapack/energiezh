@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+### Ajouté
+- Commande de déploiement `uv run scripts/deploy.py [--version X.Y.Z]` : met à jour le Raspberry Pi avec l'image GHCR et vérifie `/health`.
+- `docker-compose.yml` prêt pour le PiTInfo (`/dev/ttyAMA0`), journaux limités à 30 Mo, heure locale.
+
 ## [0.1.0] - 2026-12-08
 
 Première version : affichage en temps réel du Linky et de l'onduleur Deye, en service sur le Raspberry Pi.

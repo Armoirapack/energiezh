@@ -1,4 +1,5 @@
-# Lancement sur le Raspberry Pi : voir docs/deploiement-raspberry.md
+# energiezh sur le Raspberry Pi : voir docs/deploiement-raspberry.md
+# Mise à jour depuis le poste de dev : uv run scripts/deploy.py [--version X.Y.Z]
 services:
   energiezh:
     image: ghcr.io/armoirapack/energiezh:${ENERGIEZH_VERSION:-latest}
@@ -9,10 +10,18 @@ services:
     volumes:
       - ./energiezh.yaml:/config/energiezh.yaml:ro
       - ./data:/data
+      - /etc/localtime:/etc/localtime:ro
     environment:
       TZ: Europe/Paris
-    # Liaison TIC du Linky : PiTInfo -> /dev/ttyAMA0 ; clé USB -> /dev/ttyTIC (règle udev)
-    # devices:
-    #   - /dev/ttyAMA0:/dev/ttyAMA0
-    # group_add:
-    #   - dialout
+    # Liaison TIC du Linky : PiTInfo sur le port série du Pi.
+    # (clé USB TIC : remplacer par /dev/ttyTIC, voir la règle udev du guide)
+    devices:
+      - /dev/ttyAMA0:/dev/ttyAMA0
+    group_add:
+      - dialout
+    # Journaux limités à 30 Mo : préserve la carte SD.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

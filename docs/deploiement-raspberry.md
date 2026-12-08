@@ -73,9 +73,11 @@ uv run energiezh tic-dump --port /dev/serial0 --duration 60 --record linky.tic
 
 L'application complète peut aussi tourner ainsi : copier `deploy/energiezh.example.yaml` en `energiezh.yaml`, y mettre `source: serial` et `serial_port: /dev/serial0`, puis lancer `uv run energiezh --config energiezh.yaml`.
 
-## 4. Service permanent sans Docker (installation actuelle)
+## 4. Variante sans Docker (service systemd)
 
-En attendant la première image Docker publiée, l'application tourne comme un service système à partir du code copié.
+*Utilisée avant la v0.1.0 ; remplacée par Docker (section 4 bis). Utile pour tester du code non publié.*
+
+L'application tourne comme un service système à partir du code copié.
 
 Sur le Pi :
 
@@ -109,9 +111,9 @@ Commandes utiles :
 
 La page est accessible depuis le réseau domestique : **http://energiezh.local:8000**.
 
-## 4 bis. Installation définitive avec Docker
+## 4 bis. Installation définitive avec Docker (installation actuelle)
 
-Arrêter d'abord le service sans Docker : `sudo systemctl disable --now energiezh`.
+Si la variante sans Docker tourne, l'arrêter d'abord : `sudo systemctl disable --now energiezh`.
 
 ```sh
 curl -fsSL https://get.docker.com | sh
@@ -133,14 +135,13 @@ deye:
   logger_serial: <n° de série du module WiFi>
 ```
 
-Dans `docker-compose.yml`, décommenter `devices` et `group_add` (accès au port `/dev/ttyAMA0`).
+`deploy/docker-compose.yml` donne au conteneur l'accès au port `/dev/ttyAMA0` du PiTInfo, et limite les journaux à 30 Mo. L'image est publique : aucune connexion à GHCR n'est nécessaire.
 
-Si l'image GHCR est privée : `docker login ghcr.io`, avec un jeton GitHub ayant le droit `read:packages`.
-
-```sh
-docker compose up -d
-curl http://localhost:8000/health
-```
+Le premier lancement se fait comme les mises à jour, depuis le poste de dev (section 6). Le dossier `~/energiezh/` du Pi contient alors :
+- `docker-compose.yml` : copié par le script ;
+- `.env` : la version déployée ;
+- `energiezh.yaml` : la configuration ;
+- `data/` : les données.
 
 La page est accessible depuis le réseau domestique : `http://energiezh.lan:8000`.
 
@@ -151,18 +152,31 @@ Sur le poste de dev :
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`
 3. Le workflow **Release** publie `ghcr.io/<propriétaire>/energiezh:X.Y.Z` (amd64 et arm64) et crée la release GitHub.
 
-## 6. Déployer une nouvelle version sur le Pi
+## 6. Déployer une version sur le Pi
 
+Depuis le poste de dev, dans le dossier du projet :
 ```sh
-ssh <utilisateur>@energiezh.lan 'cd ~/energiezh && docker compose pull && docker compose up -d'
-curl http://energiezh.lan:8000/health
+uv run scripts/deploy.py                   # version indiquée dans pyproject.toml
+uv run scripts/deploy.py --version 0.1.0   # une version précise
 ```
 
-*Ces commandes seront regroupées dans `uv run deploy`.*
+Le script :
+1. copie `deploy/docker-compose.yml` sur le Pi ;
+2. écrit la version dans `.env` ;
+3. télécharge l'image et redémarre le conteneur ;
+4. attend que `http://energiezh.local:8000/health` réponde avec la bonne version.
+
+En cas d'échec, il affiche les derniers journaux du conteneur. Options : `--host` (défaut `energie@energiezh.local`) et `--dir` (défaut `energiezh`).
 
 ## 7. Revenir à la version précédente
 
-Dans `~/energiezh/.env` sur le Pi : `ENERGIEZH_VERSION=X.Y.Z` (la version précédente), puis `docker compose up -d`.
+`uv run scripts/deploy.py --version <version précédente>`.
+
+## 8. Commandes utiles sur le Pi
+
+- état : `docker ps` ;
+- journaux en direct : `docker logs -f energiezh` ;
+- redémarrer : `cd ~/energiezh && docker compose restart`.
 
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
