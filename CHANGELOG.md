@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.1.0] - 2026-12-08
+
+Première version : affichage en temps réel du Linky et de l'onduleur Deye, en service sur le Raspberry Pi.
+
 ### Corrigé
 - Windows : ajout de la dépendance `tzdata` (base des fuseaux horaires absente du système, détecté par la CI).
 - Port série du Raspberry Pi : réouverture automatique quand il reste bloqué sur des octets nuls après un changement de vitesse (`tic-dump` en mode `auto` échouait une fois sur trois environ).
@@ -22,3 +26,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 - CI GitHub Actions (Linux, macOS, Windows) et construction de l'image Docker arm64.
 - Workflow de release : image multi-architecture publiée sur GHCR et release GitHub.
 - Specs 000 (vision) et 001 (temps réel Linky + Deye), ADR 0001 à 0004.
+
+[Non publié]: https://github.com/Armoirapack/energiezh/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Armoirapack/energiezh/releases/tag/v0.1.0

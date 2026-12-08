@@ -6,7 +6,7 @@ Le cerveau de gestion énergétique de la maison. L'application tourne sur un Ra
 
 ## État
 
-🚧 **Étape 1 : temps réel.** Production Deye réelle et Linky (simulé en attendant la clé TIC), affichés en direct. Voir la [feuille de route](docs/spec/000-vision.md#feuille-de-route).
+**Version 0.1.0** : affichage en temps réel du Linky (via PiTInfo) et de l'onduleur Deye, en service sur Raspberry Pi. Prochaine étape : historique et statistiques. Voir la [feuille de route](docs/spec/000-vision.md#feuille-de-route).
 
 ## Démarrage rapide
 
