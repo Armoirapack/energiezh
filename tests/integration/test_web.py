@@ -77,6 +77,15 @@ def test_page_d_accueil_et_fichiers_statiques(client: TestClient) -> None:
     assert client.get("/static/style.css").status_code == 200
 
 
+@pytest.mark.spec("PAG-01")
+def test_page_historique(client: TestClient) -> None:
+    page = client.get("/historique")
+    assert page.status_code == 200
+    assert "/static/historique.js" in page.text
+    assert client.get("/static/historique.js").status_code == 200
+    assert 'href="/historique"' in client.get("/").text  # menu
+
+
 @pytest.fixture
 def history_client() -> Iterator[TestClient]:
     store = SqliteHistoryStore(":memory:")

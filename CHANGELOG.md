@@ -4,6 +4,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.2.1] - 2026-12-08
+
+Fin de l'étape 2 (historique) : les pages.
+
+### Ajouté
+- **Page Historique** (`/historique`, spec 002 PAG), avec trois vues :
+  - **Jour** : courbes de puissance au pas de 5 minutes ;
+  - **Mois** : colonnes par jour ;
+  - **Année** : colonnes par mois.
+- Pour chaque période : production, soutirage, injection, consommation de la maison et taux d'autoproduction. Le survol (ou le doigt) affiche les valeurs, et un clic sur une colonne ouvre son détail. Chaque graphique a aussi une vue en tableau.
+- Menu « Temps réel / Historique » en haut des pages.
+- Chaque grandeur a désormais sa couleur, identique sur toutes les pages : bleu pour le soutirage, orange pour la production, turquoise pour l'injection. La palette est validée pour les daltoniens.
+- `scripts/demo_history.py` : base d'historique simulée, pour le développement.
+
 ## [0.2.0] - 2026-12-08
 
 Début de l'étape 2 (historique) : les données s'enregistrent et les bilans sont disponibles par l'API. Les pages et graphiques arrivent en 0.2.x.

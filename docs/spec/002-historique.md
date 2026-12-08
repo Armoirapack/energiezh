@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| 2a livrée en 0.2.0 (enregistrement, statistiques, API) ; 2b à faire | 2026-12-08 | 0.2.0 (2a), 0.2.x (2b : pages et graphiques) |
+| Livrée : 2a en 0.2.0 (enregistrement, statistiques, API), 2b en 0.2.1 (pages) | 2026-12-08 | 0.2.0 (2a), 0.2.x (2b : pages et graphiques) |
 
 ## Objectif
 
@@ -77,6 +77,38 @@ timezone: Europe/Paris
 | API-02 | `GET /api/history?source=…&metric=…&start=…&end=…&step=…` renvoie les points (moyenne, min, max), regroupés par pas de `step` secondes (60 par défaut, au plus 86 400), sur 31 jours au plus. |
 | API-03 | Paramètres invalides : réponse 422 avec un message clair. |
 
-## Hors périmètre de 2a
+## 2b — Pages et graphiques
 
-Pages et graphiques (2b). Import de l'historique Enedis (courbes de charge des mois passés) : envisageable plus tard.
+Une page **Historique** (`/historique`), à côté de la page temps réel, utilisable sur ordinateur comme sur iPhone.
+
+### Couleurs
+
+Chaque grandeur garde sa couleur partout, sur la page temps réel comme dans les graphiques. Elles viennent de la palette de référence validée pour les daltoniens, en mode clair comme en mode sombre :
+
+| Grandeur | Clair | Sombre |
+|---|---|---|
+| Soutirage | bleu `#257de0` | `#338ced` |
+| Production | orange `#f47230` | `#e76624` |
+| Injection | turquoise `#00b894` | `#00a888` |
+
+L'orange et le turquoise contrastent peu sur fond blanc. Une couleur n'est donc jamais la seule façon d'identifier une grandeur : il y a toujours une légende et une vue en tableau.
+
+### Critères d'acceptation (PAG)
+
+| ID | Critère |
+|---|---|
+| PAG-01 | `GET /historique` sert la page. Un menu permet de passer de la page temps réel à l'historique, et inversement. |
+| PAG-02 | Trois vues, **Jour**, **Mois** et **Année**, avec les boutons période précédente, période suivante (désactivé pour le futur) et « Aujourd'hui ». La vue et la date sont dans l'adresse (`?vue=mois&date=2026-12-01`) : on peut mettre un favori, et le bouton retour fonctionne. |
+| PAG-03 | En tête de chaque vue, les chiffres de la période : production, soutirage, injection, consommation de la maison et taux d'autoproduction. Une valeur inconnue s'affiche « — », avec sa raison. Une période incomplète est signalée. |
+| PAG-04 | Vue Jour : courbes de puissance (soutirage, production, et injection si elle est mesurée), au pas de 5 minutes, de minuit à minuit. Au survol ou au doigt, une ligne verticale donne l'heure et la valeur de chaque courbe. |
+| PAG-05 | Vue Mois : une colonne par jour et par grandeur, en kWh. Vue Année : une colonne par mois. Le survol affiche les valeurs de la période ; un clic ouvre son détail (le jour, ou le mois). |
+| PAG-06 | Chaque graphique a une légende et une vue « tableau », dépliable, avec les mêmes chiffres. Les couleurs suivent le mode clair ou sombre de l'appareil. |
+| PAG-07 | Pendant un chargement, le graphique précédent reste affiché, estompé : pas de saut de mise en page. |
+
+### Données de démonstration
+
+`uv run scripts/demo_history.py` crée une base **simulée** de plusieurs semaines (`data/demo.sqlite`), pour mettre au point les pages sans attendre de vraies données. Elle ne sert qu'en développement et n'est jamais déployée.
+
+## Hors périmètre
+
+Import de l'historique Enedis (courbes de charge des mois passés) : envisageable plus tard.

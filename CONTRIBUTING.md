@@ -28,6 +28,7 @@ Règle de dépendance : `adapters` → `core` → `ports` → `domain`, jamais l
 - **Dates** : toujours avec fuseau horaire (`datetime` *aware*).
 - **Config** : tout ce qui dépend de l'installation (IP, numéros de série, ports série) va dans le YAML, jamais dans le code. Le fichier `energiezh.yaml` réel n'est pas versionné.
 - **Tests** : unitaires sans réseau ni matériel. Le matériel est remplacé par des simulateurs ou des enregistrements (`tests/fixtures/`).
+- **Pages web** : pour les mettre au point sans vraies données, `uv run scripts/demo_history.py` crée une base d'historique simulée (`data/demo.sqlite`, non versionnée) et indique la commande de lancement. Vérifier aussi l'affichage en mode sombre et à la largeur d'un téléphone (375 px).
 
 ## Branches et versions
 

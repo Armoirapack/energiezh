@@ -203,5 +203,10 @@ def create_app(
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+    @app.get("/historique", include_in_schema=False)
+    def history_page() -> FileResponse:
+        """Page historique (PAG-01)."""
+        return FileResponse(STATIC_DIR / "historique.html")
+
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
