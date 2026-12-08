@@ -1,15 +1,21 @@
 """Assemblage de l'application à partir de la configuration (seul module qui connaît
 tous les adaptateurs)."""
 
+import os
 from datetime import timedelta
+from pathlib import Path
 
 from energiezh.adapters.deye.source import DeyeSource, SolarmanReader
+from energiezh.adapters.storage.sqlite import SqliteHistoryStore
 from energiezh.adapters.tic.protocol import TicMode
 from energiezh.adapters.tic.serial_source import TicSerialSource, serial_opener
 from energiezh.adapters.tic.simulator import Scenario, TicSimulatorSource
+from energiezh.core.bus import EventBus
 from energiezh.core.config import AppConfig
+from energiezh.core.history import HistoryService
 from energiezh.core.live import LiveState
-from energiezh.core.runtime import Runtime
+from energiezh.core.recorder import Recorder
+from energiezh.core.runtime import Runtime, Service
 from energiezh.ports.source import Source
 
 LINKY = "linky"
@@ -39,11 +45,30 @@ def build_sources(config: AppConfig) -> list[Source]:
     return sources
 
 
-def build_runtime(config: AppConfig) -> Runtime:
+ENV_DATA_DIR = "ENERGIEZH_DATA_DIR"
+
+
+def storage_path(config: AppConfig) -> Path:
+    if config.storage.path is not None:
+        return config.storage.path
+    return Path(os.environ.get(ENV_DATA_DIR, "data")) / "energiezh.sqlite"
+
+
+def build_runtime(config: AppConfig) -> tuple[Runtime, HistoryService | None]:
+    """Assemble sources, état en direct et, si activé, l'historique (enregistreur + service)."""
     max_age = {LINKY: timedelta(minutes=2)}  # WEB-04
     if config.deye is not None:
         max_age[DEYE] = max(
             timedelta(minutes=3), timedelta(seconds=3 * config.deye.poll_interval_s)
         )
     live = LiveState(max_age=max_age, linky_source=LINKY, production_source=DEYE)
-    return Runtime(build_sources(config), live)
+    bus = EventBus()
+    services: list[Service] = []
+    history: HistoryService | None = None
+    if config.storage.enabled:
+        store = SqliteHistoryStore(storage_path(config))
+        recorder = Recorder(store, retention_days=config.storage.sample_retention_days)
+        bus.add_listener(recorder.on_event)
+        services.append(recorder)
+        history = HistoryService(store, config.tz, linky_source=LINKY, production_source=DEYE)
+    return Runtime(build_sources(config), live, bus, services), history

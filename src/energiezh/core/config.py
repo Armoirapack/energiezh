@@ -2,9 +2,10 @@
 
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -39,11 +40,32 @@ class DeyeConfig(_Strict):
     timeout_s: float = Field(default=10.0, gt=0)
 
 
+class StorageConfig(_Strict):
+    enabled: bool = True
+    path: Path | None = None  # défaut : $ENERGIEZH_DATA_DIR/energiezh.sqlite (./data en dev)
+    sample_retention_days: int = Field(default=400, ge=1)
+
+
 class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
+    timezone: str = "Europe/Paris"
     web: WebConfig = WebConfig()
+    storage: StorageConfig = StorageConfig()
     linky: LinkyConfig | None = None
     deye: DeyeConfig | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"fuseau horaire inconnu : {value}") from exc
+        return value
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
 
 
 def load_config(path: Path | None) -> AppConfig:

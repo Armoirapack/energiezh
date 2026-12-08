@@ -40,7 +40,7 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 |---|---|---|---|
 | 0. Socle | Dépôt, outillage, CI multi-OS, release Docker, specs, ADR | [SOC](#critères-du-socle-soc) | 0.0.x |
 | 1. Temps réel | Production Deye réelle + Linky (simulé en attendant la clé TIC, puis réel), page web en direct | [001](001-temps-reel.md) | 0.1.0 |
-| 2. Historique | Stockage SQLite, cumuls jour/mois/année à partir des index, graphiques | à écrire | 0.2.0 |
+| 2. Historique | Stockage SQLite, cumuls jour/mois/année à partir des index, graphiques | [002](002-historique.md) : 2a livrée, 2b en cours | 0.2.0, 0.2.x |
 | 3. Alertes | Moteur de règles, notifications (ntfy ou Pushover) | à écrire | 0.3.0 |
 | 4. Prévisions | Prévision de production (Open-Meteo / Forecast.Solar), conseils de créneaux | à écrire | 0.4.0 |
 | 5. iPhone | PWA installable, accès distant (Tailscale), authentification | à écrire | 0.5.0 |

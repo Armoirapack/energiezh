@@ -25,3 +25,7 @@ def pv_voltage(n: int) -> str:
 
 def pv_current(n: int) -> str:
     return f"pv{n}_current"
+
+
+# Index (compteurs cumulés) : relevés au quart d'heure, base des bilans d'énergie.
+INDEX_METRICS: Final = frozenset({ENERGY_IMPORT_TOTAL, ENERGY_EXPORT_TOTAL, ENERGY_TOTAL})

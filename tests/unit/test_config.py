@@ -36,6 +36,8 @@ def test_fichier_valide(tmp_path: Path) -> None:
         ("log_level: BAVARD\n", "invalide"),
         ("- une\n- liste\n", "dictionnaire"),
         ("web: [\n", "YAML invalide"),
+        ("timezone: Europe/Quimper\n", "invalide"),
+        ("storage:\n  sample_retention_days: 0\n", "invalide"),
     ],
 )
 def test_fichier_incorrect(tmp_path: Path, contenu: str, message: str) -> None:
@@ -78,3 +80,16 @@ def test_la_configuration_d_exemple_est_valide() -> None:
     cfg = load_config(example)
     assert cfg.linky is not None
     assert cfg.deye is not None
+
+
+def test_historique_et_fuseau(tmp_path: Path) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text(
+        "timezone: Europe/London\nstorage:\n  path: /tmp/h.sqlite\n  sample_retention_days: 30\n",
+        encoding="utf-8",
+    )
+    cfg = load_config(f)
+    assert cfg.tz.key == "Europe/London"
+    assert cfg.storage.path == Path("/tmp/h.sqlite")
+    assert cfg.storage.sample_retention_days == 30
+    assert AppConfig().tz.key == "Europe/Paris"

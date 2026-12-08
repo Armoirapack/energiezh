@@ -1,5 +1,11 @@
 # Configuration energiezh — copier en energiezh.yaml (non versionné) et adapter.
 log_level: INFO
+timezone: Europe/Paris   # bornes des jours, mois et années des statistiques
+
+# Historique (SQLite). Par défaut : $ENERGIEZH_DATA_DIR/energiezh.sqlite (/data dans Docker)
+storage:
+  enabled: true
+  sample_retention_days: 400   # courbes minute ; les index sont gardés sans limite
 
 web:
   host: 0.0.0.0   # 0.0.0.0 = accessible depuis le réseau local (obligatoire dans Docker)

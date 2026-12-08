@@ -3,23 +3,27 @@
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from energiezh import __version__
 from energiezh.core.config import AppConfig
+from energiezh.core.history import HistoryService
 from energiezh.core.live import LiveSnapshot
 from energiezh.core.runtime import Runtime
+from energiezh.core.stats import EnergyBalance, Period
 from energiezh.domain.clock import Clock, utcnow
 
 STATIC_DIR = Path(__file__).parent / "static"
 WS_REFRESH_S = 2.0  # envoi périodique même sans nouvel événement (détection « périmé »)
+MAX_DAYS = 400  # API-01
+MAX_HISTORY = timedelta(days=31)  # API-02
 
 
 class HealthResponse(BaseModel):
@@ -67,7 +71,54 @@ class LiveOut(BaseModel):
         )
 
 
-def create_app(config: AppConfig, runtime: Runtime, clock: Clock = utcnow) -> FastAPI:
+class BalanceOut(BaseModel):
+    """Bilan d'une période (kWh, taux entre 0 et 1 ; ``null`` = inconnu)."""
+
+    period: str  # premier jour de la période
+    start: datetime
+    end: datetime
+    import_kwh: float | None
+    export_kwh: float | None
+    production_kwh: float | None
+    self_consumption_kwh: float | None
+    house_kwh: float | None
+    self_consumption_rate: float | None
+    self_sufficiency_rate: float | None
+    partial: bool
+
+    @classmethod
+    def from_balance(cls, b: EnergyBalance) -> "BalanceOut":
+        def r(x: float | None, n: int = 3) -> float | None:
+            return None if x is None else round(x, n)
+
+        return cls(
+            period=b.label.isoformat(),
+            start=b.start,
+            end=b.end,
+            import_kwh=b.import_kwh,
+            export_kwh=b.export_kwh,
+            production_kwh=b.production_kwh,
+            self_consumption_kwh=r(b.self_consumption_kwh),
+            house_kwh=r(b.house_kwh),
+            self_consumption_rate=r(b.self_consumption_rate, 4),
+            self_sufficiency_rate=r(b.self_sufficiency_rate, 4),
+            partial=b.partial,
+        )
+
+
+class PointOut(BaseModel):
+    ts: datetime
+    avg: float
+    min: float
+    max: float
+
+
+def create_app(
+    config: AppConfig,
+    runtime: Runtime,
+    clock: Clock = utcnow,
+    history: HistoryService | None = None,
+) -> FastAPI:
     """Construit l'application web ; démarre et arrête les sources avec le serveur."""
 
     @contextlib.asynccontextmanager
@@ -110,6 +161,43 @@ def create_app(config: AppConfig, runtime: Runtime, clock: Clock = utcnow) -> Fa
                             queue.get_nowait()
             except WebSocketDisconnect:
                 pass
+
+    def require_history() -> HistoryService:
+        if history is None:
+            raise HTTPException(503, "Historique désactivé (storage.enabled: false)")
+        return history
+
+    @app.get("/api/stats", response_model=list[BalanceOut], tags=["historique"])
+    def api_stats(
+        period: Period,
+        start: date,
+        end: date,
+    ) -> list[BalanceOut]:
+        """Bilans d'énergie par jour, mois ou année, en heure locale (API-01)."""
+        service = require_history()
+        if end < start:
+            raise HTTPException(422, "end doit être postérieur ou égal à start")
+        if period is Period.DAY and (end - start).days >= MAX_DAYS:
+            raise HTTPException(422, f"{MAX_DAYS} jours au plus par requête")
+        return [BalanceOut.from_balance(b) for b in service.balances(period, start, end)]
+
+    @app.get("/api/history", response_model=list[PointOut], tags=["historique"])
+    def api_history(
+        source: str,
+        metric: str,
+        start: datetime,
+        end: datetime,
+        step: Annotated[int, Query(ge=60, le=86_400)] = 60,
+    ) -> list[PointOut]:
+        """Courbe d'une métrique, regroupée par pas de ``step`` secondes (API-02)."""
+        service = require_history()
+        start, end = (t if t.tzinfo else t.replace(tzinfo=service.tz) for t in (start, end))
+        if end <= start:
+            raise HTTPException(422, "end doit être postérieur à start")
+        if end - start > MAX_HISTORY:
+            raise HTTPException(422, "31 jours au plus par requête")
+        points = service.curve(source, metric, start, end, step)
+        return [PointOut(ts=p.ts, avg=p.avg, min=p.min, max=p.max) for p in points]
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:

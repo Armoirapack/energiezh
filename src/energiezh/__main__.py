@@ -86,8 +86,9 @@ def _serve(config_path: Path | None) -> int:
     logging.basicConfig(
         level=config.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    runtime, history = build_runtime(config)
     uvicorn.run(
-        create_app(config, build_runtime(config)),
+        create_app(config, runtime, history=history),
         host=config.web.host,
         port=config.web.port,
         log_level=config.log_level.lower(),

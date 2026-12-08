@@ -4,6 +4,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-08
+
+Début de l'étape 2 (historique) : les données s'enregistrent et les bilans sont disponibles par l'API. Les pages et graphiques arrivent en 0.2.x.
+
+### Ajouté
+- **Historique (spec 002)** : enregistrement en SQLite (`/data/energiezh.sqlite` dans Docker). Les puissances sont gardées minute par minute (moyenne, min, max), et les index relevés chaque quart d'heure.
+- Contrôle des index : une valeur qui recule ou qui avance trop vite est écartée. Après 20 rejets de suite, elle devient la nouvelle référence (compteur remplacé).
+- Bilans par jour, mois et année en heure locale, changements d'heure compris : soutirage, injection, production, autoconsommation, consommation de la maison et taux. Ils sont calculés à partir des index, donc exacts même s'il manque des données.
+- API `GET /api/stats` et `GET /api/history` (documentation sur `/docs`).
+- Configuration : `timezone` (Europe/Paris par défaut) et section `storage` (`enabled`, `path`, `sample_retention_days`).
+
 ## [0.1.1] - 2026-12-08
 
 ### Corrigé
