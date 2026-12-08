@@ -51,7 +51,7 @@ Conséquences :
 ## 5. Architecture cible
 
 ```
-  iPhone (maison ou ailleurs) ── Tailscale ──► energiezh (Raspberry Pi)
+  iPhone (maison ou ailleurs) ── fluzh.fr (Cloudflare Access) ──► Fluzh (Raspberry Pi)
                                                  │
         ┌────────────────────────────────────────┼─────────────────────────┐
         │ Sources                                │ Décision                │ Action
@@ -70,7 +70,7 @@ Conséquences :
 - **Position du soleil** : calculée localement (azimut et hauteur), à partir des coordonnées de la maison.
 - **Moteur de règles** : celui de l'étape 3 de la feuille de route, réutilisé.
 - **Page web** : une section « Volets » (boutons, position, automatisme actif ou en pause, dernière décision et sa raison).
-- **Accès à distance** : Tailscale et authentification (prévus à l'étape 5, à faire **avant** de permettre le pilotage à distance).
+- **Accès à distance** : par fluzh.fr, avec l'identité vérifiée par l'application ([spec 005](../spec/005-acces-familial.md), à faire **avant** de permettre le pilotage à distance). Les droits de pilotage par personne restent à définir.
 
 ## 6. Règles d'automatisme
 
@@ -123,7 +123,7 @@ Prérequis : étape 2 (historique), étape 3 (moteur de règles), étape 4 (mét
 | Étape | Contenu | Résultat |
 |---|---|---|
 | **V1 — Test de connexion** | Retirer le hub de l'app Maison ; appairer energiezh ; lister les volets ; lire positions, batterie, capteurs ; bouger **un** volet ; répondre aux questions du §7 | Faisabilité confirmée (ou bascule vers l'option B) |
-| **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page, authentification, Tailscale | Pilotage manuel local et à distance |
+| **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page, droits de pilotage par personne | Pilotage manuel local et à distance |
 | **V3 — Mode conseil** | Position du soleil, règles R1 à R7, quota, journal des décisions | Décisions observées sans risque |
 | **V4 — Mode actif** | Activation, réglages issus de V3 | Automatismes en service |
 

@@ -10,6 +10,8 @@ Prévenir sur l'iPhone, où qu'on soit, quand il se passe quelque chose d'utile 
 
 ## Canal : ntfy
 
+> **Remplacé** par les notifications web ([spec 006](006-notifications-web.md), [ADR 0009](../adr/0009-notifications-web-push.md)) à partir de la version 0.7.0. Le moteur et les règles ci-dessous restent valables. Les critères ALR-01 et ALR-09 sont alors remplacés par WPN-04 et WPN-07.
+
 [ntfy](https://ntfy.sh) est un service de notifications libre et gratuit. energiezh publie ses messages sur un **sujet** (topic) du serveur public `ntfy.sh`, et l'app ntfy de l'iPhone est abonnée à ce sujet.
 
 - **Le nom du sujet fait office de mot de passe** : quiconque le connaît peut lire les messages. Il est donc long et aléatoire (`energiezh-` suivi de 20 caractères), et il ne figure que dans la configuration du Pi, jamais dans le dépôt.

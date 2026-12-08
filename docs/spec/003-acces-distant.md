@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Livrée | 2026-12-08 | 0.3.0 |
+| Livrée, puis remplacée par la [spec 005](005-acces-familial.md) | 2026-12-08 | 0.3.0 |
 
 ## Objectif
 

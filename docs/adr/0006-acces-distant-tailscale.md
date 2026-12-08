@@ -1,6 +1,6 @@
 # 0006 — Accès depuis l'extérieur par Tailscale
 
-**Statut** : acceptée — 2026-12-08
+**Statut** : remplacée par l'[ADR 0008](0008-acces-familial-cloudflare.md) — 2026-12-08 (acceptée le même jour)
 
 ## Contexte
 On doit pouvoir consulter energiezh depuis l'iPhone, hors de la maison. Plus tard, on doit aussi pouvoir piloter les volets à distance. L'application n'a pas d'authentification, et le Pi est derrière la box Google.

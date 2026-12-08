@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour |
 |---|---|
-| Validée | 2026-12-07 |
+| Validée (feuille de route revue le 2026-12-08) | 2026-12-08 |
 
 ## Vision
 
@@ -15,7 +15,7 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | Compteur | Linky, lu par sa sortie TIC avec une carte PiTInfo V1.3 sur le GPIO du Pi. **Actuellement en mode historique** (constaté le 2026-12-07) : il faudra demander le passage en mode standard pour obtenir l'injection |
 | Onduleur | Micro-onduleur Deye SUN-M200G4-EU-Q0 (2 kW, 4 panneaux), module WiFi Solarman intégré |
 | Serveur | Raspberry Pi 3 Model B+, connecté en WiFi au réseau domestique |
-| Client | Navigateur (poste de travail), puis iPhone (PWA + notifications) |
+| Client | Navigateur et application de l'écran d'accueil (iPhone, Android), pour chaque membre de la famille, sur https://fluzh.fr |
 
 ## Cas d'usage
 
@@ -25,7 +25,7 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | UC2 | Statistiques journalières, mensuelles et annuelles (consommation, injection, production, autoconsommation) | 2 |
 | UC3 | Être notifié quand j'injecte, pour lancer lave-linge, four ou charge du VE | 3 |
 | UC4 | Être prévenu à l'avance, d'après la météo, des bons créneaux pour programmer VE, lave-linge, lave-vaisselle | 4 |
-| UC5 | Consulter et recevoir les notifications sur iPhone, hors de la maison | 5 |
+| UC5 | Consulter et recevoir les notifications sur iPhone, hors de la maison, pour chaque membre de la famille et pour eux seuls | 3, 6, 7 |
 | UC6 | Piloter les volets roulants Velux : automatismes chaleur, soleil, nuit, intempéries, et pilotage manuel à distance | 6 |
 | UC7 | Piloter la charge du VE ; intégrer d'autres capteurs (soleil, température…) | 7 |
 
@@ -41,11 +41,14 @@ energiezh est le **cerveau énergétique de la maison**. Il observe la consommat
 | 0. Socle | Dépôt, outillage, CI multi-OS, release Docker, specs, ADR | [SOC](#critères-du-socle-soc) | 0.0.x |
 | 1. Temps réel | Production Deye réelle + Linky (simulé en attendant la clé TIC, puis réel), page web en direct | [001](001-temps-reel.md) | 0.1.0 |
 | 2. Historique | Stockage SQLite, cumuls jour/mois/année à partir des index, graphiques | [002](002-historique.md) : livrée | 0.2.0, 0.2.1 |
-| 3. Accès distant et iPhone | Tailscale, HTTPS, application installable sur l'écran d'accueil | [003](003-acces-distant.md) : livrée | 0.3.0 |
+| 3. Accès distant et iPhone | Tailscale, HTTPS, application installable sur l'écran d'accueil | [003](003-acces-distant.md) : livrée, remplacée par 005 | 0.3.0 |
 | 4. Alertes | Moteur de règles, notifications ntfy | [004](004-alertes.md) : livrée | 0.4.0 |
-| 5. Prévisions | Prévision de production (Open-Meteo / Forecast.Solar), conseils de créneaux | à écrire | 0.5.0 |
-| 6. Volets Velux | Pilotage HomeKit local du hub VELUX ACTIVE, page de contrôle, automatismes en mode conseil puis actif | [étude](../etudes/velux.md) | 0.6.0 |
-| 7. Pilotage maison | Bus MQTT, capteurs, borne VE (OCPP) | à écrire | 1.x |
+| 5. Renommage | energiezh devient Fluzh, migration du Pi | [ADR 0007](../adr/0007-nom-fluzh.md), [brief](../fluzh-brief.md) | 0.5.0 |
+| 6. Accès familial | https://fluzh.fr, Cloudflare Tunnel et Access, identité vérifiée par l'application, retrait de Tailscale | [005](005-acces-familial.md) : à relire | 0.6.0 |
+| 7. Notifications web | Web Push à la place de ntfy, pour chaque membre de la famille | [006](006-notifications-web.md) : à relire | 0.7.0 |
+| 8. Prévisions | Prévision de production (Open-Meteo / Forecast.Solar), conseils de créneaux | à écrire | 0.8.0 |
+| 9. Volets Velux | Pilotage HomeKit local du hub VELUX ACTIVE, page de contrôle, automatismes en mode conseil puis actif | [étude](../etudes/velux.md) | 0.9.0 |
+| 10. Pilotage maison | Bus MQTT, capteurs, borne VE (OCPP) | à écrire | 1.x |
 
 ## Critères du socle (SOC)
 
