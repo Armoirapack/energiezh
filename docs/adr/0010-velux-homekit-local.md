@@ -1,6 +1,6 @@
 # 0010 — Volets Velux pilotés en HomeKit local (aiohomekit)
 
-**Statut** : proposée — 2026-12-09. Voir l'[étude Velux](../etudes/velux.md) et la [spec 007](../spec/007-volets-pilotage-manuel.md).
+**Statut** : acceptée — 2026-12-09. Voir l'[étude Velux](../etudes/velux.md) et la [spec 007](../spec/007-volets-pilotage-manuel.md).
 
 ## Contexte
 Les 8 volets roulants Velux solaires sont reliés à un hub VELUX ACTIVE with NETATMO. Ce hub peut être piloté de trois façons : par HomeKit sur le réseau local, par l'interface en ligne du fabricant (non officielle), ou par un boîtier VELUX KLF 200 à acheter. Le test de connexion du 2026-12-09 a montré qu'en HomeKit, Fluzh voit les 8 volets un par un, lit leur position et les pilote depuis le Pi, sans Internet.

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from fluzh.domain.cover import CoverChanged
 from fluzh.domain.measurement import Measurement
 
 
@@ -25,4 +26,4 @@ class SourceStatus:
     detail: str = ""
 
 
-type Event = Measurement | SourceStatus
+type Event = Measurement | SourceStatus | CoverChanged

@@ -5,6 +5,8 @@ Commandes :
   fluzh tic-dump --port /dev/serial0       diagnostic de la liaison TIC du Linky
   fluzh push-keys                          crée les clés des notifications web (une fois)
   fluzh notify-test                        envoie une notification d'essai aux appareils abonnés
+  fluzh velux-pair [--device-id ID]        appaire Fluzh au hub Velux (code lu au clavier)
+  fluzh velux-unpair                       retire l'appairage du hub Velux
 """
 
 import argparse
@@ -49,6 +51,9 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     commands.add_parser("push-keys", help="crée les clés des notifications web (une fois)")
     commands.add_parser("notify-test", help="envoie une notification d'essai aux appareils abonnés")
+    vpair = commands.add_parser("velux-pair", help="appaire Fluzh au hub Velux (VLX-08)")
+    vpair.add_argument("--device-id", help="identifiant HomeKit du hub (sinon : recherche)")
+    commands.add_parser("velux-unpair", help="retire l'appairage du hub Velux (VLX-08)")
     return parser.parse_args(argv)
 
 
@@ -133,9 +138,47 @@ def _notify_test(config_path: Path | None) -> int:
     return 0 if report.sent else 1
 
 
+def _read_pin() -> str:
+    """Code de l'étiquette : saisi sans écho, ou lu sur l'entrée standard (VLX-08)."""
+    if sys.stdin.isatty():
+        import getpass
+
+        return getpass.getpass("Code du hub (format 123-45-678) : ")
+    return sys.stdin.readline()
+
+
+def _velux(command: str, config_path: Path | None, device_id: str | None = None) -> int:
+    """VLX-08 : 0 réussi, 1 refusé ou échoué, 2 configuration invalide."""
+    import asyncio
+
+    from fluzh.adapters.velux.pairing import PairingError, pair, unpair
+    from fluzh.bootstrap import pairing_file
+
+    try:
+        config = load_config(config_path)
+    except ConfigError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 2
+    path = pairing_file(config)
+    try:
+        if command == "velux-pair":
+            asyncio.run(pair(path, _read_pin(), device_id))
+            print(f"Appairage réussi : clés enregistrées dans {path}. Redémarrez Fluzh.")
+        else:
+            asyncio.run(unpair(path))
+            print("Appairage retiré : le hub peut être ajouté à l'app Maison.")
+    except PairingError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"Erreur : {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _serve(config_path: Path | None) -> int:
     from fluzh.adapters.web.app import create_app
-    from fluzh.bootstrap import build_push, build_runtime
+    from fluzh.bootstrap import build_cover_driver, build_push, build_runtime
 
     try:
         config = load_config(config_path)
@@ -146,7 +189,7 @@ def _serve(config_path: Path | None) -> int:
         level=config.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     push = build_push(config)
-    runtime, history = build_runtime(config, push)
+    runtime, history = build_runtime(config, push, build_cover_driver(config))
     uvicorn.run(
         create_app(config, runtime, history=history, push=push),
         host=config.web.host,
@@ -164,6 +207,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _push_keys(args.config)
     if args.command == "notify-test":
         return _notify_test(args.config)
+    if args.command == "velux-pair":
+        return _velux(args.command, args.config, args.device_id)
+    if args.command == "velux-unpair":
+        return _velux(args.command, args.config)
     return _serve(args.config)
 
 

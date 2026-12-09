@@ -20,7 +20,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fluzh import __version__
 from fluzh.adapters.notify.webpush import (
@@ -36,12 +36,15 @@ from fluzh.adapters.web.auth import (
     SecurityHeadersMiddleware,
 )
 from fluzh.core.config import AppConfig
+from fluzh.core.covers import CoverService, UnknownCoverError
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveSnapshot
 from fluzh.core.runtime import Runtime
 from fluzh.core.stats import EnergyBalance, Period
 from fluzh.domain.clock import Clock, utcnow
+from fluzh.domain.cover import CoverState
 from fluzh.domain.notification import Notification, Priority
+from fluzh.ports.cover import CoverUnavailableError
 from fluzh.ports.push import PushSubscription
 
 log = logging.getLogger(__name__)
@@ -98,17 +101,48 @@ class SourceOut(BaseModel):
     ts: datetime
 
 
+class CoverOut(BaseModel):
+    """Un volet (VLX-01). Position : 0 = fermé, 100 = ouvert ; ``null`` = inconnue."""
+
+    id: str
+    name: str
+    position: int | None
+    target: int | None
+    motion: str  # arret, ouverture, fermeture
+    available: bool
+
+    @classmethod
+    def from_state(cls, s: CoverState) -> "CoverOut":
+        return cls(
+            id=s.id,
+            name=s.name,
+            position=s.position,
+            target=s.target,
+            motion=s.motion.value,
+            available=s.available,
+        )
+
+
+class CoverIn(BaseModel):
+    position: int = Field(ge=0, le=100)
+
+
 class LiveOut(BaseModel):
-    """Réponse de ``GET /api/live`` et messages du WebSocket ``/ws/live`` (WEB-05)."""
+    """Réponse de ``GET /api/live`` et messages du WebSocket ``/ws/live`` (WEB-05).
+
+    ``covers`` : volets (VLX-06), ``null`` s'ils ne sont pas configurés.
+    """
 
     ts: datetime
     house_consumption: float | None
     sources: dict[str, SourceOut]
     values: dict[str, dict[str, LiveValueOut]]
+    covers: list[CoverOut] | None = None
 
     @classmethod
-    def from_snapshot(cls, snap: LiveSnapshot) -> "LiveOut":
+    def from_snapshot(cls, snap: LiveSnapshot, covers: list[CoverState] | None = None) -> "LiveOut":
         return cls(
+            covers=None if covers is None else [CoverOut.from_state(c) for c in covers],
             ts=snap.ts,
             house_consumption=snap.house_consumption,
             sources={
@@ -214,7 +248,8 @@ def create_app(
         return email
 
     def live() -> LiveOut:
-        return LiveOut.from_snapshot(runtime.live.snapshot(clock()))
+        covers = runtime.covers.covers() if runtime.covers is not None else None
+        return LiveOut.from_snapshot(runtime.live.snapshot(clock()), covers)
 
     @app.get("/health", response_model=HealthResponse, tags=["système"])
     def health() -> HealthResponse:
@@ -274,6 +309,50 @@ def create_app(
         email = user_email(request)
         notifier.store.remove(body.endpoint, email if protected else None)
         return Response(status_code=204)
+
+    def require_covers() -> CoverService:
+        if runtime.covers is None:
+            raise HTTPException(404, "Volets non configurés")
+        return runtime.covers
+
+    def who(request: Request) -> str:
+        return user_email(request) or "(développement)"
+
+    def same_origin(request: Request) -> None:
+        """Refuse une commande lancée depuis un autre site (le navigateur envoie ``Origin``)."""
+        origin = request.headers.get("origin")
+        if origin is None:
+            return
+        if origin.split("://", 1)[-1] != request.headers.get("host"):
+            raise HTTPException(403, "Commande refusée : autre origine")
+
+    @app.get("/api/covers", response_model=list[CoverOut], tags=["volets"])
+    def api_covers() -> list[CoverOut]:
+        """Volets et leur état (VLX-05)."""
+        return [CoverOut.from_state(c) for c in require_covers().covers()]
+
+    @app.put("/api/covers/{cover_id}", status_code=202, tags=["volets"])
+    async def api_cover_set(cover_id: str, body: CoverIn, request: Request) -> dict[str, bool]:
+        """Demande une position : 0 = fermé, 100 = ouvert (VLX-05)."""
+        service = require_covers()
+        same_origin(request)
+        try:
+            await service.set_position(cover_id, body.position, who(request))
+        except UnknownCoverError as exc:
+            raise HTTPException(404, "Volet inconnu") from exc
+        except CoverUnavailableError as exc:
+            raise HTTPException(503, f"Hub Velux injoignable : {exc}") from exc
+        return {"ok": True}
+
+    @app.post("/api/covers/close-all", status_code=202, tags=["volets"])
+    async def api_cover_close_all(request: Request) -> dict[str, bool]:
+        """Ferme tous les volets (VLX-06)."""
+        service = require_covers()
+        same_origin(request)
+        failed = await service.close_all(who(request))
+        if failed:
+            raise HTTPException(503, f"Hub Velux : commande non prise pour {', '.join(failed)}")
+        return {"ok": True}
 
     @app.get("/api/live", response_model=LiveOut, tags=["temps réel"])
     def api_live() -> LiveOut:

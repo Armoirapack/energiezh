@@ -154,3 +154,18 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   background: var(--surface); color: var(--text); cursor: pointer; }
 .btn--primary { background: #0f766e; border-color: #0f766e; color: #fff; }
 .btn:disabled { opacity: .6; cursor: wait; }
+
+/* Volets (spec 007) */
+.covers { margin-top: 16px; }
+.covers[hidden] { display: none; }
+.covers__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cover { padding: 10px 0; border-top: 1px solid var(--border); }
+.cover:first-child { border-top: 0; }
+.cover__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.cover__name { font-weight: 600; }
+.cover__status { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cover--off .cover__status { color: var(--red); }
+.cover__controls { display: flex; align-items: center; gap: 10px; }
+.cover__range { flex: 1; min-width: 0; accent-color: #0f766e; }
+.covers__msg { margin: 8px 0 0; font-size: .9rem; color: var(--red); }
+.covers__msg:empty { display: none; }

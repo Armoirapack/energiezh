@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from fluzh.core.bus import EventBus
+from fluzh.core.covers import CoverService
 from fluzh.core.live import LiveState
 from fluzh.ports.source import Source
 
@@ -29,11 +30,15 @@ class Runtime:
         live: LiveState,
         bus: EventBus | None = None,
         services: Sequence[Service] = (),
+        covers: CoverService | None = None,
     ) -> None:
         self.bus = bus or EventBus()
         self.live = live
         self.sources = list(sources)
         self.services = list(services)
+        self.covers = covers  # volets (spec 007), None s'ils ne sont pas configurés
+        if covers is not None:
+            self.services.append(covers)
         self._tasks: list[asyncio.Task[None]] = []
         self.bus.add_listener(live.apply)
 

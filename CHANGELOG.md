@@ -4,6 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.8.0] - 2026-12-09
+
+### Ajouté
+- **Pilotage des volets Velux depuis Fluzh (spec 007, ADR 0010)**, à la maison comme à distance : section « Volets » avec la position de chaque volet en direct, boutons Ouvrir et Fermer, réglage par pas de 10 % et « Tout fermer ». Fluzh ne bouge jamais un volet de lui-même.
+- Connexion locale au hub VELUX ACTIVE en HomeKit (bibliothèque `aiohomekit`), sans cloud ni changement réseau : notifications en direct, relecture toutes les 5 minutes, reconnexion automatique, 3 essais avant de signaler un échec.
+- `fluzh velux-pair` (code saisi sans écho, clés en 600, relues avant d'annoncer la réussite) et `fluzh velux-unpair`.
+- API : `GET /api/covers`, `PUT /api/covers/{id}`, `POST /api/covers/close-all` (authentification exigée, commandes d'un autre site refusées). Chaque commande est journalisée avec l'adresse de la personne.
+- Simulateur de 8 volets (`velux.mode: simulator`) pour développer sans matériel.
+
 ## [0.7.0] - 2026-12-09
 
 ### Ajouté

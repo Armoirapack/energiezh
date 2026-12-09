@@ -105,3 +105,17 @@ def test_heures_calmes_avec_ou_sans_guillemets(tmp_path: Path) -> None:
     cfg = load_config(f).notifications
     assert (cfg.quiet_start, cfg.quiet_end) == (time(21, 30), time(6, 45))
     assert cfg.webpush is None
+
+
+@pytest.mark.spec("VLX-03")
+def test_section_velux(tmp_path: Path) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text("velux:\n  volets:\n    'S-2': Bureau\n    'S-1': Chambre\n", encoding="utf-8")
+    vc = load_config(f).velux
+    assert vc is not None
+    assert vc.mode == "homekit"
+    assert vc.pairing_file is None
+    assert list(vc.volets.items()) == [("S-2", "Bureau"), ("S-1", "Chambre")]  # ordre gardé
+    f.write_text("velux:\n  mode: cloud\n", encoding="utf-8")
+    with pytest.raises(ConfigError):
+        load_config(f)

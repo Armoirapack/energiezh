@@ -310,6 +310,35 @@ Règles et réglages : [spec 004](spec/004-alertes.md) ; canal d'envoi : [spec 0
 4. **Essai à tout moment** : `docker exec fluzh fluzh notify-test` envoie un essai à tous les appareils abonnés.
 5. **Arrêter** sur un appareil : bouton **Désactiver les alertes**. Pour tout couper d'un coup, supprimer la section `webpush` et redémarrer.
 
+## 12. Volets Velux (pilotage depuis Fluzh)
+
+Spec : [007](spec/007-volets-pilotage-manuel.md) ; décision : [ADR 0010](adr/0010-velux-homekit-local.md) ; étude et procédure de réinitialisation du hub : [étude Velux, §7](etudes/velux.md#7-risques-et-résultats-du-test-de-connexion-v1-2026-12-09).
+
+1. **Réserver l'adresse IP du hub** dans la box (bail DHCP fixe pour l'appareil « VELUX Gateway ») : Fluzh joint le hub à l'adresse mémorisée lors de l'appairage.
+2. **Appairage** (une seule fois). Le hub doit être retiré de l'app Maison. L'appairage cherche le hub par mDNS : il se lance avec le réseau de l'hôte.
+   ```sh
+   docker run --rm -it --network host -v ~/fluzh/data:/data \
+     -v ~/fluzh/fluzh.yaml:/config/fluzh.yaml:ro \
+     "$(docker inspect -f '{{.Config.Image}}' fluzh)" fluzh velux-pair
+   ```
+   Taper le code de l'étiquette du hub (forme `123-45-678`, sous le logo HomeKit). Rien ne s'affiche pendant la saisie. Les clés vont dans `~/fluzh/data/velux/pairing.json` (droits 600). Elles ne sont ni dans le dépôt ni dans les sauvegardes : si on les perd, il faut réinitialiser HomeKit sur le hub et recommencer.
+   *Reprise du test V1 :* au lieu d'appairer de nouveau, copier les clés du test :
+   ```sh
+   install -d -m 700 ~/fluzh/data/velux && install -m 600 ~/velux-test/pairing.json ~/fluzh/data/velux/pairing.json
+   ```
+3. **Sur le Pi**, ajouter dans `~/fluzh/fluzh.yaml` :
+   ```yaml
+   velux:
+     mode: homekit
+     volets:
+       "<numéro de série>": "<nom affiché>"   # une ligne par volet, dans l'ordre voulu
+   ```
+   Les numéros de série apparaissent dans le journal au premier démarrage (`docker logs fluzh | grep velux.volets`). Puis `docker compose restart`.
+4. **Vérifier (VLX-11)** : dans Fluzh, la section « Volets » liste les 8 volets ; ouvrir puis fermer un volet depuis un iPhone en 4G ; un mouvement fait à la télécommande apparaît en moins de 10 secondes.
+5. **Rendre le hub à l'app Maison** : `docker exec fluzh fluzh velux-unpair`, retirer la section `velux`, redémarrer, puis ajouter le hub dans l'app Maison avec le code de l'étiquette.
+
+En cas de panne de Fluzh, les télécommandes pilotent toujours les volets.
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

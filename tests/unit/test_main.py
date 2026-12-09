@@ -157,3 +157,95 @@ def test_notify_test_sans_configuration(
     f.write_text(content, encoding="utf-8")
     assert entry.main(["--config", str(f), "notify-test"]) == 2
     assert "Erreur" in capsys.readouterr().err
+
+
+# --- Appairage du hub Velux (VLX-08) ------------------------------------------
+
+
+@pytest.fixture
+def velux_config(tmp_path: Path) -> Path:
+    f = tmp_path / "c.yaml"
+    f.write_text(f"storage:\n  path: {tmp_path / 'fluzh.sqlite'}\nvelux: {{}}\n", encoding="utf-8")
+    return f
+
+
+@pytest.mark.spec("VLX-08")
+def test_velux_pair_lit_le_code_sur_l_entree_standard(
+    velux_config: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import io
+
+    from fluzh.adapters.velux import pairing
+
+    seen: list[tuple[str, str | None]] = []
+
+    async def fake(pin: str, device_id: str | None) -> dict[str, Any]:
+        seen.append((pin, device_id))
+        return {"iOSDeviceLTSK": "k", "AccessoryPairingID": "h"}
+
+    monkeypatch.setattr(pairing, "_aiohomekit_pair", fake)
+    monkeypatch.setattr("sys.stdin", io.StringIO("123-45-678\n"))
+    assert entry.main(["--config", str(velux_config), "velux-pair", "--device-id", "AA"]) == 0
+    assert seen == [("123-45-678", "AA")]
+    out = capsys.readouterr()
+    assert "Appairage réussi" in out.out
+    assert "123-45-678" not in out.out + out.err
+    # Un second appairage est refusé
+    monkeypatch.setattr("sys.stdin", io.StringIO("123-45-678\n"))
+    assert entry.main(["--config", str(velux_config), "velux-pair"]) == 1
+    assert "existe déjà" in capsys.readouterr().err
+
+
+@pytest.mark.spec("VLX-08")
+def test_velux_pair_code_refuse_ou_invalide(
+    velux_config: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import io
+
+    from fluzh.adapters.velux import pairing
+
+    async def refused(pin: str, device_id: str | None) -> dict[str, Any]:
+        raise RuntimeError("step 4")
+
+    monkeypatch.setattr(pairing, "_aiohomekit_pair", refused)
+    monkeypatch.setattr("sys.stdin", io.StringIO("12345678\n"))
+    assert entry.main(["--config", str(velux_config), "velux-pair"]) == 1
+    assert "123-45-678" in capsys.readouterr().err
+    monkeypatch.setattr("sys.stdin", io.StringIO("123-45-678\n"))
+    assert entry.main(["--config", str(velux_config), "velux-pair"]) == 1
+    assert "step 4" in capsys.readouterr().err
+
+
+@pytest.mark.spec("VLX-08")
+def test_velux_unpair(
+    velux_config: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from fluzh.adapters.velux import pairing
+
+    removed: list[object] = []
+
+    async def fake(data: dict[str, Any]) -> None:
+        removed.append(data)
+
+    monkeypatch.setattr(pairing, "_aiohomekit_unpair", fake)
+    assert entry.main(["--config", str(velux_config), "velux-unpair"]) == 1
+    f = tmp_path / "velux" / "pairing.json"
+    f.parent.mkdir()
+    f.write_text('{"velux": {"iOSDeviceLTSK": "k"}}')
+    assert entry.main(["--config", str(velux_config), "velux-unpair"]) == 0
+    assert removed
+    assert not f.exists()
+    assert "app Maison" in capsys.readouterr().out
+
+
+def test_velux_config_invalide(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text("velux:\n  mode: cloud\n", encoding="utf-8")
+    assert entry.main(["--config", str(f), "velux-unpair"]) == 2

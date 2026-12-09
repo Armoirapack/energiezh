@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -7,13 +8,17 @@ from fluzh.adapters.deye.source import DeyeSource
 from fluzh.adapters.notify.webpush import VapidKeys, WebPushNotifier
 from fluzh.adapters.tic.serial_source import TicSerialSource
 from fluzh.adapters.tic.simulator import TicSimulatorSource
+from fluzh.adapters.velux.homekit import HomeKitCovers
+from fluzh.adapters.velux.simulator import SimulatedCovers
 from fluzh.bootstrap import (
     ENV_DATA_DIR,
     backup_dir,
     build_alerts,
+    build_cover_driver,
     build_push,
     build_runtime,
     build_sources,
+    pairing_file,
     storage_path,
     vapid_dir,
 )
@@ -24,6 +29,7 @@ from fluzh.core.config import (
     LinkyConfig,
     NotificationsConfig,
     StorageConfig,
+    VeluxConfig,
     WebPushConfig,
 )
 from fluzh.core.live import LiveState
@@ -150,3 +156,46 @@ def test_sans_cles_ou_sans_historique_pas_de_notifications(
         storage=StorageConfig(enabled=False), notifications=NotificationsConfig(webpush=WEBPUSH)
     )
     assert build_push(no_storage) is None
+
+
+# --- Volets (spec 007) ---------------------------------------------------------
+
+
+@pytest.mark.spec("VLX-09")
+def test_sans_section_velux_pas_de_volets(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    assert build_cover_driver(AppConfig()) is None
+    assert "pas de section velux" in caplog.text
+    runtime, _ = build_runtime(AppConfig(storage=StorageConfig(enabled=False)))
+    assert runtime.covers is None
+
+
+@pytest.mark.spec("VLX-07")
+def test_volets_simules() -> None:
+    config = AppConfig(velux=VeluxConfig(mode="simulator", volets={"SIM-1": "Bureau"}))
+    driver = build_cover_driver(config)
+    assert isinstance(driver, SimulatedCovers)
+    runtime, _ = build_runtime(
+        config.model_copy(update={"storage": StorageConfig(enabled=False)}), covers=driver
+    )
+    assert runtime.covers is not None
+    assert runtime.covers in runtime.services
+    assert runtime.covers.covers()[0].name == "Bureau"
+
+
+@pytest.mark.spec("VLX-08")
+@pytest.mark.spec("VLX-09")
+def test_appairage_homekit(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    config = AppConfig(storage=StorageConfig(path=tmp_path / "fluzh.sqlite"), velux=VeluxConfig())
+    f = pairing_file(config)
+    assert f == tmp_path / "velux" / "pairing.json"
+    assert build_cover_driver(config) is None
+    assert "fluzh velux-pair" in caplog.text
+    f.parent.mkdir()
+    f.write_text("pas du json")
+    assert build_cover_driver(config) is None
+    assert "illisible" in caplog.text
+    f.write_text(json.dumps({"velux": {"iOSDeviceLTSK": "k", "AccessoryPairingID": "h"}}))
+    assert isinstance(build_cover_driver(config), HomeKitCovers)
+    explicit = AppConfig(velux=VeluxConfig(pairing_file=tmp_path / "autre.json"))
+    assert pairing_file(explicit) == tmp_path / "autre.json"

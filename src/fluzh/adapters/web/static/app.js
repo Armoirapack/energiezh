@@ -117,6 +117,7 @@ function render(data) {
 
   sourcePill("s-linky", data.sources?.linky, data.values?.linky);
   sourcePill("s-deye", data.sources?.deye, data.values?.deye);
+  window.renderCovers?.(data.covers); // volets (covers.js, spec 007)
   $("updated").textContent = `Mis à jour à ${new Date(data.ts).toLocaleTimeString("fr-FR")}`;
 }
 
