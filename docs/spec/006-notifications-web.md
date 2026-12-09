@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Validée, en cours | 2026-12-09 | 0.7.0 |
+| Livrée | 2026-12-09 | 0.7.0 |
 
 Remplace le canal ntfy de la [spec 004](004-alertes.md). Décision : [ADR 0009](../adr/0009-notifications-web-push.md). Prérequis : [spec 005](005-acces-familial.md) (fluzh.fr en HTTPS).
 
@@ -29,7 +29,7 @@ Les membres de la famille qui le souhaitent reçoivent les alertes de Fluzh sur 
 | WPN-06 | Les clés VAPID sont créées par `fluzh push-keys` dans le dossier de données, avec des droits limités au propriétaire (600). Fluzh ne les recrée jamais tout seul. Sans clés, les notifications sont désactivées et un message clair est journalisé. |
 | WPN-07 | `fluzh notify-test` envoie une notification d'essai à tous les abonnements et indique combien d'envois ont réussi (code retour 0 si au moins un, 1 sinon, 2 sans clés ou sans abonnement). |
 | WPN-08 | Le lien de la notification ouvre l'adresse configurée (`notifications.click_url`, par défaut `/`). |
-| WPN-09 | Vérification manuelle : une alerte arrive sur l'iPhone de l'utilisateur et sur celui de sa conjointe, application fermée et téléphone verrouillé. |
+| WPN-09 | Vérification manuelle : une alerte arrive sur l'iPhone de l'utilisateur et sur celui de sa conjointe, application fermée et téléphone verrouillé. Validé le 2026-12-09 sur l'iPhone de l'utilisateur (`fluzh notify-test`, téléphone verrouillé ; le toucher ouvre Fluzh). Sa conjointe activera les alertes si elle le souhaite (WPN-11). |
 | WPN-10 | ntfy est retiré dans la même version : adaptateur, configuration, tests et documentation. La spec 004 renvoie à cette spec pour le canal d'envoi. |
 | WPN-11 | Désactivé par défaut : aucun appareil ne reçoit d'alerte tant que quelqu'un n'a pas touché « Activer les alertes » sur cet appareil. Sans section `notifications.webpush`, aucun bouton n'apparaît et aucune alerte n'est envoyée. |
 

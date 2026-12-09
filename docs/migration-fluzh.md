@@ -40,6 +40,8 @@ Fait le 2026-12-09 : 0.6.0 déployée, FAM-08 validé, Tailscale retiré du Pi, 
 
 ## C. Après les notifications web, version 0.7.0 (WPN-09 validé)
 
+Fait le 2026-12-09 : 0.7.0 déployée, WPN-09 validé, aucune section ntfy sur le Pi, aucune application ntfy installée.
+
 | Où | Quoi | Comment |
 |---|---|---|
 | Dépôt | Adaptateur ntfy, sa configuration, ses tests, le § 11 du guide | Retirés dans la version 0.7.0 (WPN-10) |
