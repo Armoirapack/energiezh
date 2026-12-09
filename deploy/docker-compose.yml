@@ -5,8 +5,8 @@ services:
     image: ghcr.io/armoirapack/fluzh:${FLUZH_VERSION:-latest}
     container_name: fluzh
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    # Aucun port publié (spec 005, FAM-07) : seul cloudflared joint Fluzh, par le réseau
+    # Docker interne. deploy.py vérifie /health depuis l'intérieur du conteneur.
     volumes:
       - ./fluzh.yaml:/config/fluzh.yaml:ro
       - ./data:/data
@@ -20,6 +20,23 @@ services:
     group_add:
       - dialout
     # Journaux limités à 30 Mo : préserve la carte SD.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Tunnel sortant vers Cloudflare : https://fluzh.fr, derrière Cloudflare Access (ADR 0008).
+  # Jeton du tunnel : CLOUDFLARE_TUNNEL_TOKEN dans .env (secret, jamais dans le dépôt).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    container_name: fluzh-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN manquant dans .env}
+    depends_on:
+      - fluzh
     logging:
       driver: json-file
       options:

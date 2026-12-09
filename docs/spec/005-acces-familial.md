@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| À relire | 2026-12-08 | 0.6.0 |
+| Validée, en cours | 2026-12-08 | 0.6.0 |
 
 Remplace la [spec 003](003-acces-distant.md) (Tailscale). Décision : [ADR 0008](../adr/0008-acces-familial-cloudflare.md).
 
@@ -30,7 +30,7 @@ Téléphone ──HTTPS──► Cloudflare (fluzh.fr)
                                                     fluzh :8000 ── vérifie le jeton Access
 ```
 
-- `cloudflared` et `fluzh` sont dans le même `docker-compose.yml`. Le port 8000 n'est publié que sur `127.0.0.1` du Pi : le script de déploiement s'en sert pour vérifier `/health` par SSH. Il n'est plus joignable depuis le WiFi.
+- `cloudflared` et `fluzh` sont dans le même `docker-compose.yml`. **Aucun port n'est publié** : Fluzh n'est joignable que par `cloudflared`, sur le réseau Docker interne. Le script de déploiement lit `/health` depuis l'intérieur du conteneur (`docker exec`).
 - Les secrets restent sur le Pi : le jeton du tunnel est dans `~/fluzh/.env`, et la liste des adresses, le domaine d'équipe et l'audience Access sont dans `fluzh.yaml`.
 
 ## Critères d'acceptation (FAM)
@@ -39,11 +39,11 @@ Téléphone ──HTTPS──► Cloudflare (fluzh.fr)
 |---|---|
 | FAM-01 | Avec `auth.mode: cloudflare_access`, chaque requête HTTP et chaque connexion WebSocket doit porter un en-tête `Cf-Access-Jwt-Assertion` valide : signature vérifiée avec les clés publiques de l'équipe Access (mises en cache, rechargées si une clé est inconnue), audience égale à `auth.audience`, jeton non expiré. Sinon, la réponse est 403 et la connexion WebSocket est refusée. |
 | FAM-02 | L'adresse mail du jeton doit figurer dans `auth.allowed_emails` (sans tenir compte de la casse). Sinon, 403. La liste ne peut pas être vide en mode `cloudflare_access` : la configuration est refusée au démarrage. |
-| FAM-03 | `/health` répond sans jeton, mais seulement aux requêtes venant de l'adresse locale (`127.0.0.1` ou `::1`). Il répond 403 à toute autre requête sans jeton valide. |
+| FAM-03 | `/health` répond sans jeton, mais seulement aux requêtes venant de l'adresse locale **du conteneur** (`127.0.0.1` ou `::1`) : contrôle de santé de Docker et `deploy.py`. Toute autre requête sans jeton valide reçoit 403. |
 | FAM-04 | Avec `auth.mode: none` (valeur par défaut, pour le développement), aucun contrôle n'est fait et un avertissement est écrit dans le journal au démarrage. |
 | FAM-05 | La page affiche l'adresse de la personne connectée et un lien « Se déconnecter » (`/cdn-cgi/access/logout`). |
-| FAM-06 | Les réponses de l'API et des pages portent `Cache-Control: no-store`, et les pages portent `Strict-Transport-Security` et `X-Content-Type-Options: nosniff`. Ni Cloudflare ni le navigateur ne gardent les données en cache. |
-| FAM-07 | `deploy/docker-compose.yml` démarre `cloudflared` (jeton lu dans `.env`) à côté de `fluzh`, et ne publie le port 8000 que sur `127.0.0.1`. `scripts/deploy.py` vérifie `/health` par SSH sur le Pi. |
+| FAM-06 | Toutes les réponses HTTP, refus compris, portent `Cache-Control: no-store`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` et `Referrer-Policy: no-referrer`. Ni Cloudflare ni le navigateur ne gardent les données en cache. |
+| FAM-07 | `deploy/docker-compose.yml` démarre `cloudflared` (version figée, jeton `CLOUDFLARE_TUNNEL_TOKEN` lu dans `.env`) à côté de `fluzh`, et ne publie aucun port. `scripts/deploy.py` refuse de déployer sans jeton, change seulement la version dans `.env` (droits 600) et lit `/health` dans le conteneur, par SSH. |
 | FAM-08 | Vérification manuelle : en 4G, WiFi coupé, le temps réel et l'historique s'affichent sur l'iPhone de l'utilisateur **et** sur celui de sa conjointe, depuis l'application de l'écran d'accueil. |
 | FAM-09 | Vérification manuelle : une adresse non autorisée n'entre pas. Sur le WiFi de la maison, `http://<pi>:8000` ne répond plus. Une requête au tunnel sans passer par Access est refusée par Fluzh. |
 

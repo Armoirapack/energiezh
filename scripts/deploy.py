@@ -1,13 +1,14 @@
-"""Déploie une version d'fluzh sur le Raspberry Pi (image Docker publiée sur GHCR).
+"""Déploie une version de Fluzh sur le Raspberry Pi (image Docker publiée sur GHCR).
 
 Usage, depuis le poste de dev (macOS, Windows ou Linux, avec OpenSSH) :
 
     uv run scripts/deploy.py                    # version du pyproject.toml
     uv run scripts/deploy.py --version 0.1.0    # version précise (ou retour arrière)
 
-Étapes : copie de docker-compose.yml, choix de la version (.env), docker compose
-pull + up -d, puis attente de /health avec la bonne version. En cas d'échec,
-affiche les derniers journaux du conteneur.
+Étapes : copie de docker-compose.yml, choix de la version (.env, sans toucher au
+jeton du tunnel), docker compose pull + up -d, puis attente de /health avec la bonne
+version. Aucun port n'est publié sur le Pi (spec 005) : /health est interrogé depuis
+l'intérieur du conteneur. En cas d'échec, affiche les derniers journaux.
 """
 
 import argparse
@@ -17,8 +18,7 @@ import subprocess
 import sys
 import time
 import tomllib
-import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,9 +34,18 @@ def project_version() -> str:
     return version
 
 
-def health_url(host: str, port: int = 8000) -> str:
-    """``energie@fluzh.local`` -> ``http://fluzh.local:8000/health``."""
-    return f"http://{host.rsplit('@', 1)[-1]}:{port}/health"
+CONTAINER = "fluzh"
+# Exécuté dans le conteneur : /health y répond sans jeton, depuis 127.0.0.1 (FAM-03).
+HEALTH_PROBE = (
+    "import urllib.request,sys;"
+    "sys.stdout.write(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=5)"
+    ".read().decode())"
+)
+
+
+def health_command(container: str = CONTAINER) -> str:
+    """Commande lancée sur le Pi par SSH pour lire /health (FAM-07)."""
+    return f"docker exec {shlex.quote(container)} python -c {shlex.quote(HEALTH_PROBE)}"
 
 
 def remote_script(directory: str, version: str) -> str:
@@ -49,7 +58,14 @@ def remote_script(directory: str, version: str) -> str:
             f"cd {d}",
             "test -f fluzh.yaml || { echo 'fluzh.yaml absent sur le Pi' >&2; exit 3; }",
             "mkdir -p data",
-            f"echo FLUZH_VERSION={v} > .env",
+            "touch .env && chmod 600 .env",
+            # Le jeton du tunnel est exigé (spec 005) ; il n'est jamais affiché.
+            "grep -q '^CLOUDFLARE_TUNNEL_TOKEN=.' .env || "
+            "{ echo 'CLOUDFLARE_TUNNEL_TOKEN absent de .env sur le Pi' >&2; exit 4; }",
+            # Change seulement la version : les autres lignes de .env sont gardées.
+            "grep -v '^FLUZH_VERSION=' .env > .env.tmp || true",
+            f"echo FLUZH_VERSION={v} >> .env.tmp",
+            "chmod 600 .env.tmp && mv .env.tmp .env",
             "docker compose pull --quiet",
             "docker compose up -d --remove-orphans",
         ]
@@ -61,17 +77,38 @@ def run(cmd: Sequence[str]) -> int:
     return subprocess.call(list(cmd))
 
 
-def wait_healthy(url: str, version: str, timeout_s: float = 120.0) -> bool:
+def ssh_health(host: str) -> str | None:
+    """Réponse de /health lue sur le Pi, ou None si le conteneur ne répond pas."""
+    result = subprocess.run(
+        ["ssh", *SSH_OPTIONS, host, health_command()],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def is_healthy(raw: str | None, version: str) -> bool:
+    if not raw:
+        return False
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and data.get("status") == "ok" and data.get("version") == version
+
+
+def wait_healthy(
+    probe: Callable[[], str | None],
+    version: str,
+    timeout_s: float = 120.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        try:
-            with urllib.request.urlopen(url, timeout=5) as response:
-                data = json.load(response)
-            if data.get("status") == "ok" and data.get("version") == version:
-                return True
-        except (OSError, ValueError):
-            pass
-        time.sleep(3)
+        if is_healthy(probe(), version):
+            return True
+        sleep(3)
     return False
 
 
@@ -84,7 +121,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dir", default=DEFAULT_DIR, help=f"dossier sur le Pi (~/{DEFAULT_DIR})")
     args = parser.parse_args(argv)
 
-    print(f"→ Déploiement d'fluzh {args.version} sur {args.host}")
+    print(f"→ Déploiement de Fluzh {args.version} sur {args.host}")
     if run(["ssh", *SSH_OPTIONS, args.host, f"mkdir -p {shlex.quote(args.dir)}"]) != 0:
         print("✗ Pi injoignable en SSH.", file=sys.stderr)
         return 1
@@ -95,9 +132,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("✗ Échec sur le Pi (voir ci-dessus).", file=sys.stderr)
         return 1
 
-    url = health_url(args.host)
-    print(f"→ Attente de {url} (version {args.version})…", flush=True)
-    if not wait_healthy(url, args.version):
+    print(f"→ Attente de /health dans le conteneur (version {args.version})…", flush=True)
+    if not wait_healthy(lambda: ssh_health(args.host), args.version):
         print("✗ L'application ne répond pas avec la bonne version. Derniers journaux :")
         run(
             [
@@ -108,7 +144,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ]
         )
         return 1
-    print(f"✓ fluzh {args.version} est en service : {url.removesuffix('/health')}")
+    print(f"✓ Fluzh {args.version} est en service : https://fluzh.fr")
     return 0
 
 

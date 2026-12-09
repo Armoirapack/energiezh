@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.6.0] - 2026-12-09
+
+### Ajouté
+- **Accès familial (spec 005)** : avec `auth.mode: cloudflare_access`, Fluzh vérifie le jeton Cloudflare Access de chaque requête et de chaque WebSocket (signature, audience, émetteur, expiration), et l'adresse mail avec sa propre liste. Sans jeton valide : 403.
+- Adresse de la personne connectée et lien « Se déconnecter » dans l'en-tête des pages (`/api/me`).
+- En-têtes de sécurité et interdiction du cache sur toutes les réponses.
+- Conteneur `cloudflared` (tunnel sortant vers fluzh.fr) dans `deploy/docker-compose.yml`.
+
+### Modifié
+- Plus aucun port publié sur le Pi : Fluzh n'est plus joignable directement depuis le WiFi.
+- `scripts/deploy.py` lit `/health` dans le conteneur, garde le jeton du tunnel dans `.env` et refuse de déployer sans lui.
+
 ## [0.5.0] - 2026-12-08
 
 ### Modifié
@@ -98,7 +110,8 @@ Première version : affichage en temps réel du Linky et de l'onduleur Deye, en 
 - Workflow de release : image multi-architecture publiée sur GHCR et release GitHub.
 - Specs 000 (vision) et 001 (temps réel Linky + Deye), ADR 0001 à 0004.
 
-[Non publié]: https://github.com/Armoirapack/fluzh/compare/v0.5.0...HEAD
+[Non publié]: https://github.com/Armoirapack/fluzh/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Armoirapack/fluzh/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Armoirapack/fluzh/compare/v0.4.0...v0.5.0
 [0.1.1]: https://github.com/Armoirapack/fluzh/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Armoirapack/fluzh/releases/tag/v0.1.0

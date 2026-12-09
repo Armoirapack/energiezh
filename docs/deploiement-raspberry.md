@@ -139,11 +139,11 @@ deye:
 
 Le premier lancement se fait comme les mises à jour, depuis le poste de dev (section 6). Le dossier `~/fluzh/` du Pi contient alors :
 - `docker-compose.yml` : copié par le script ;
-- `.env` : la version déployée ;
+- `.env` : la version déployée et le jeton du tunnel Cloudflare (droits 600, jamais dans le dépôt) ;
 - `fluzh.yaml` : la configuration ;
 - `data/` : les données.
 
-La page est accessible depuis le réseau domestique : `http://fluzh.lan:8000`.
+Aucun port n'est publié sur le Pi : on accède à Fluzh par **https://fluzh.fr** (section 9), même depuis la maison.
 
 ## 5. Publier une version
 
@@ -162,9 +162,9 @@ uv run scripts/deploy.py --version 0.1.0   # une version précise
 
 Le script :
 1. copie `deploy/docker-compose.yml` sur le Pi ;
-2. écrit la version dans `.env` ;
-3. télécharge l'image et redémarre le conteneur ;
-4. attend que `http://fluzh.local:8000/health` réponde avec la bonne version.
+2. vérifie que le jeton du tunnel est dans `.env`, puis y change seulement la version ;
+3. télécharge les images et redémarre les conteneurs (Fluzh et le tunnel) ;
+4. attend que `/health`, lu **à l'intérieur du conteneur** (`docker exec`), réponde avec la bonne version.
 
 En cas d'échec, il affiche les derniers journaux du conteneur. Options : `--host` (défaut `energie@fluzh.local`) et `--dir` (défaut `fluzh`).
 
@@ -175,29 +175,83 @@ En cas d'échec, il affiche les derniers journaux du conteneur. Options : `--hos
 ## 8. Commandes utiles sur le Pi
 
 - état : `docker ps` ;
-- journaux en direct : `docker logs -f fluzh` ;
+- journaux en direct : `docker logs -f fluzh` (tunnel : `docker logs -f fluzh-tunnel`) ;
+- santé, sans passer par Internet : `docker exec fluzh python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health').read())"` ;
 - redémarrer : `cd ~/fluzh && docker compose restart`.
 
-## 9. Accès depuis l'extérieur (Tailscale)
+## 9. Accès familial par https://fluzh.fr (Cloudflare)
 
-Choix expliqué dans l'[ADR 0006](adr/0006-acces-distant-tailscale.md). Une seule fois :
+Choix expliqué dans l'[ADR 0008](adr/0008-acces-familial-cloudflare.md), exigences dans la [spec 005](spec/005-acces-familial.md). Le domaine `fluzh.fr` est enregistré chez OVH ; sa gestion DNS est chez Cloudflare (offre gratuite).
 
-1. **Sur l'iPhone** : installer l'app Tailscale et créer le compte (Apple ou Google).
-2. **Sur le Pi**, avec le dépôt officiel Debian :
+### 9.1 Domaine (une seule fois)
+
+1. **Chez OVH**, onglet *Informations générales* de fluzh.fr : DNSSEC **désactivé** (il sera réactivé côté Cloudflare, étape 6).
+2. Vérifier que le registre ne publie plus de clé : `dig +short DS fluzh.fr @d.nic.fr` ne doit rien renvoyer.
+3. **Chez OVH**, onglet *Serveurs DNS* : remplacer les serveurs OVH par les deux serveurs donnés par Cloudflare (`xxxx.ns.cloudflare.com`).
+4. **Chez Cloudflare** : attendre que la zone passe à *Active* (mail de Cloudflare).
+5. Supprimer tous les enregistrements importés d'OVH, puis ajouter la protection contre l'usurpation de mails (le domaine n'envoie jamais de mail) :
+   - `TXT  fluzh.fr  "v=spf1 -all"`
+   - `TXT  _dmarc.fluzh.fr  "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"`
+6. **DNSSEC** : Cloudflare → *DNS → Settings → Enable DNSSEC*, puis recopier l'enregistrement DS dans l'espace OVH (onglet *DNSSEC* du domaine).
+7. **Confidentialité** : *Caching → Cache Rules* : une règle *Bypass cache* pour tout `fluzh.fr` ; Web Analytics et *Always Online* désactivés.
+
+### 9.2 Contrôle d'accès : Cloudflare Access (une seule fois)
+
+Dans **Zero Trust** (équipe `<équipe>.cloudflareaccess.com`, offre Free) :
+1. *Integrations → Identity providers* : **One-time PIN** (code par mail) est présent par défaut.
+2. **Google** (comptes Gmail) :
+   - console Google Cloud, projet `fluzh` : écran de consentement (*Google Auth Platform*), audience **Externe** ;
+   - client OAuth **Application Web**, URI de redirection `https://<équipe>.cloudflareaccess.com/cdn-cgi/access/callback` ;
+   - Zero Trust → *Add an identity provider* → **Google** : ID client et code secret (Google ne montre le secret qu'une fois : le coller directement, ne le noter nulle part) ;
+   - l'application Google reste en mode **Test** (publier exige une page d'accueil et une politique de confidentialité publiques) : chaque compte Gmail de la famille est ajouté dans *Audience → Utilisateurs tests*. Google affiche « application non validée » à la connexion : c'est normal ;
+   - vérifier avec le lien *Test* de la ligne Google : « Your connection works! ».
+3. *Access → Applications → Add an application → Self-hosted* :
+   - nom `Fluzh`, domaine **`fluzh.fr`**, sans chemin (tout le site) ;
+   - durée de session : **30 jours** ;
+   - méthodes de connexion : One-time PIN (et Google, une fois ajouté) ;
+   - règle (*policy*) **Allow** « Famille », *Include → Emails* : les adresses de la famille.
+4. Noter l'**Application Audience (AUD) Tag** de l'application : c'est `auth.audience` dans `fluzh.yaml`.
+
+### 9.3 Tunnel (une seule fois)
+
+1. Zero Trust → *Networks → Tunnels → Create a tunnel* → type **Cloudflared**, nom `fluzh`.
+2. Choisir l'installation **Docker** et copier le **jeton** (la longue suite après `--token`). C'est un secret.
+3. *Public hostname* : domaine `fluzh.fr`, sans sous-domaine ni chemin ; service **`HTTP`**, URL **`fluzh:8000`** (le nom du conteneur, joint par le réseau Docker interne).
+4. **Sur le Pi**, ajouter le jeton dans `.env`, sans qu'il apparaisse dans l'historique du terminal :
    ```sh
-   . /etc/os-release
-   curl -fsSL https://pkgs.tailscale.com/stable/debian/$VERSION_CODENAME.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
-   curl -fsSL https://pkgs.tailscale.com/stable/debian/$VERSION_CODENAME.tailscale-keyring.list | sudo tee /etc/apt/sources.list.d/tailscale.list
-   sudo apt-get update && sudo apt-get install -y tailscale
-   sudo tailscale up --hostname=fluzh   # affiche un lien à ouvrir pour rattacher le Pi au compte
+   cd ~/fluzh
+   read -rs JETON && echo "CLOUDFLARE_TUNNEL_TOKEN=$JETON" >> .env && unset JETON && chmod 600 .env
    ```
-3. **Dans la console** (https://login.tailscale.com/admin) :
-   - Machines → fluzh → … → **Disable key expiry** (sinon, déconnexion au bout de 180 jours) ;
-   - DNS → **HTTPS Certificates** → Enable.
-4. **Adresse HTTPS** : `sudo tailscale serve --bg 8000`. Au premier lancement, Tailscale donne un lien pour autoriser « Serve » sur le compte. Le réglage est permanent : il survit aux redémarrages et aux mises à jour d'fluzh.
-5. **Sur l'iPhone**, dans Safari : `https://fluzh.<tailnet>.ts.net` (le nom exact est donné par `tailscale serve status`), puis Partager → **Sur l'écran d'accueil**.
+5. **Sur le Pi**, ajouter dans `fluzh.yaml` :
+   ```yaml
+   auth:
+     mode: cloudflare_access
+     team_domain: <équipe>.cloudflareaccess.com
+     audience: <AUD de l'application Fluzh>
+     allowed_emails:
+       - <adresse 1>
+       - <adresse 2>
+   ```
+6. Déployer depuis le poste de dev (section 6). Le tunnel apparaît *Healthy* dans Zero Trust.
 
-Vérifier : `tailscale status` (appareils connectés), `tailscale serve status` (relais HTTPS).
+### 9.4 Vérifier (FAM-08, FAM-09)
+
+- en 4G, WiFi coupé : `https://fluzh.fr` demande la connexion, puis affiche le temps réel et l'historique ; l'adresse connectée et « Se déconnecter » apparaissent en haut de la page ;
+- une adresse hors de la liste ne reçoit pas de code ;
+- sur le WiFi : `http://fluzh.local:8000` ne répond plus ;
+- sur chaque téléphone : Safari → `https://fluzh.fr` → Partager → **Sur l'écran d'accueil**.
+
+### 9.5 Ajouter ou retirer un membre de la famille
+
+L'adresse est à deux endroits : la règle « Famille » de l'application Access **et** `auth.allowed_emails` dans `fluzh.yaml` (puis `docker compose restart fluzh` sur le Pi). Pour une connexion avec Google, il faut aussi l'ajouter (ou la retirer) dans les **utilisateurs tests** de l'application Google. Pour retirer quelqu'un tout de suite : *Zero Trust → My Team → Users →* la personne → *Revoke session*.
+
+### 9.6 En cas de panne
+
+- **Internet coupé** : le site n'est plus visible, mais les mesures et l'historique continuent d'être enregistrés.
+- **Tunnel arrêté** : `docker logs fluzh-tunnel`, puis `cd ~/fluzh && docker compose up -d`.
+- **Tout le monde reçoit « Accès refusé »** : les journaux de Fluzh (`docker logs fluzh | grep "Accès refusé"`) donnent la raison (jeton, audience, adresse). Vérifier `auth.audience` et `allowed_emails`.
+
+L'ancien accès par Tailscale (ADR 0006) est retiré : voir [migration-fluzh.md](migration-fluzh.md), partie B.
 
 ## 10. Sauvegarde sur Google Drive
 

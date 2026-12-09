@@ -11,8 +11,18 @@ storage:
   backup_keep: 2               # copies gardées sur le Pi (Google Drive : voir le guide § 10)
 
 web:
-  host: 0.0.0.0   # 0.0.0.0 = accessible depuis le réseau local (obligatoire dans Docker)
+  host: 0.0.0.0   # obligatoire dans Docker (aucun port n'est publié sur le Pi : spec 005)
   port: 8000
+
+# Accès familial par https://fluzh.fr (spec 005). Sans cette section : aucun contrôle
+# (développement uniquement). Adresses : les mêmes que dans la règle Cloudflare Access.
+# auth:
+#   mode: cloudflare_access
+#   team_domain: <équipe>.cloudflareaccess.com
+#   audience: <étiquette AUD de l'application Access>
+#   allowed_emails:
+#     - <adresse 1>
+#     - <adresse 2>
 
 # Notifications sur le téléphone (app ntfy) — spec 004. Sans section ntfy : aucune notification.
 # notifications:

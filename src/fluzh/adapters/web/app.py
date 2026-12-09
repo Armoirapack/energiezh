@@ -2,23 +2,33 @@
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import AsyncIterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from fluzh import __version__
+from fluzh.adapters.web.auth import (
+    LOGOUT_URL,
+    AccessMiddleware,
+    AccessVerifier,
+    CloudflareAccessVerifier,
+    SecurityHeadersMiddleware,
+)
 from fluzh.core.config import AppConfig
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveSnapshot
 from fluzh.core.runtime import Runtime
 from fluzh.core.stats import EnergyBalance, Period
 from fluzh.domain.clock import Clock, utcnow
+
+log = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
 WS_REFRESH_S = 2.0  # envoi périodique même sans nouvel événement (détection « périmé »)
@@ -29,6 +39,13 @@ MAX_HISTORY = timedelta(days=31)  # API-02
 class HealthResponse(BaseModel):
     status: Literal["ok"]
     version: str
+
+
+class MeOut(BaseModel):
+    """Personne connectée (FAM-05) ; ``null`` sans contrôle d'accès."""
+
+    email: str | None
+    logout_url: str | None
 
 
 class LiveValueOut(BaseModel):
@@ -118,8 +135,13 @@ def create_app(
     runtime: Runtime,
     clock: Clock = utcnow,
     history: HistoryService | None = None,
+    verifier: AccessVerifier | None = None,
 ) -> FastAPI:
-    """Construit l'application web ; démarre et arrête les sources avec le serveur."""
+    """Construit l'application web ; démarre et arrête les sources avec le serveur.
+
+    Avec ``auth.mode: cloudflare_access``, chaque requête doit porter un jeton valide
+    (spec 005) ; ``verifier`` remplace la vérification réelle dans les tests.
+    """
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -129,9 +151,24 @@ def create_app(
         finally:
             await runtime.stop()
 
-    app = FastAPI(title="fluzh", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Fluzh", version=__version__, lifespan=lifespan)
     app.state.config = config
     app.state.runtime = runtime
+    auth = config.auth
+    protected = auth.mode == "cloudflare_access"
+    if protected:
+        if verifier is None:
+            if not (auth.team_domain and auth.audience):  # déjà exigé par AuthConfig
+                raise ValueError("auth : team_domain et audience sont obligatoires")
+            verifier = CloudflareAccessVerifier(
+                auth.team_domain, auth.audience, auth.allowed_emails
+            )
+        app.add_middleware(AccessMiddleware, verifier=verifier)
+    else:
+        log.warning(
+            "Contrôle d'accès désactivé (auth.mode: none) : réservé au développement (FAM-04)."
+        )
+    app.add_middleware(SecurityHeadersMiddleware)  # ajouté en dernier : enveloppe aussi les refus
 
     def live() -> LiveOut:
         return LiveOut.from_snapshot(runtime.live.snapshot(clock()))
@@ -140,6 +177,12 @@ def create_app(
     def health() -> HealthResponse:
         """Indique que le service tourne (Docker, script de déploiement)."""
         return HealthResponse(status="ok", version=__version__)
+
+    @app.get("/api/me", response_model=MeOut, tags=["système"])
+    def api_me(request: Request) -> MeOut:
+        """Adresse de la personne connectée et lien de déconnexion (FAM-05)."""
+        email = getattr(request.state, "user_email", None)
+        return MeOut(email=email, logout_url=LOGOUT_URL if protected else None)
 
     @app.get("/api/live", response_model=LiveOut, tags=["temps réel"])
     def api_live() -> LiveOut:
