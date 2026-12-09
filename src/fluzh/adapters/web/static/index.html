@@ -64,6 +64,16 @@
       </article>
     </section>
 
+    <!-- Volets Velux (spec 007) : affiché seulement s'ils sont configurés sur le Pi -->
+    <section id="covers" class="panel covers" hidden>
+      <header class="panel__head">
+        <h2>Volets</h2>
+        <button id="covers-close-all" class="btn" type="button">Tout fermer</button>
+      </header>
+      <ul id="covers-list" class="covers__list"></ul>
+      <p id="covers-msg" class="covers__msg" role="status"></p>
+    </section>
+
     <!-- Notifications web (spec 006) : affiché seulement aux personnes autorisées -->
     <section id="alerts" class="panel alerts" hidden>
       <header class="panel__head"><h2>Alertes sur cet appareil</h2><span id="alerts-state" class="pill pill--muted">—</span></header>
@@ -77,6 +87,7 @@
     · Les puissances du Linky sont apparentes (VA) ; la consommation maison est une estimation.
   </footer>
   <script src="/static/session.js" defer></script>
+  <script src="/static/covers.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/alerts.js" defer></script>
 </body>

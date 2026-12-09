@@ -41,7 +41,7 @@ class LiveState:
     def apply(self, event: Event) -> None:
         if isinstance(event, SourceStatus):
             self._sources[event.source] = event
-        else:
+        elif isinstance(event, Measurement):
             self._values.setdefault(event.source, {})[event.metric] = event
 
     def _is_stale(self, measurement: Measurement, now: datetime) -> bool:

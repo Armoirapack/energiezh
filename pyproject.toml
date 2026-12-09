@@ -1,6 +1,6 @@
 [project]
 name = "fluzh"
-version = "0.7.0"
+version = "0.8.0"
 description = "Cerveau de gestion énergétique de la maison : Linky, production solaire, statistiques, notifications."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -16,6 +16,7 @@ dependencies = [
   # cryptography ne publie plus de roues pour les Mac Intel depuis la 49 : version figée pour eux seuls.
   "cryptography>=46.0.3,<49 ; platform_machine == 'x86_64' and sys_platform == 'darwin'",
   "cryptography>=51 ; platform_machine != 'x86_64' or sys_platform != 'darwin'",
+  "aiohomekit>=4.0.1,<5",
 ]
 
 [project.scripts]

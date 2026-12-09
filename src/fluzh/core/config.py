@@ -123,6 +123,15 @@ class NotificationsConfig(_Strict):
     _quiet_times = field_validator("quiet_start", "quiet_end", mode="before")(_clock_time)
 
 
+class VeluxConfig(_Strict):
+    """Volets Velux (spec 007). Sans cette section, pas de volets (VLX-09)."""
+
+    mode: Literal["homekit", "simulator"] = "homekit"
+    pairing_file: Path | None = None  # défaut : velux/pairing.json à côté de la base (VLX-08)
+    # numéro de série → nom affiché, dans l'ordre d'affichage (VLX-03) ; jamais dans le dépôt
+    volets: dict[str, str] = Field(default_factory=dict)
+
+
 class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
     timezone: str = "Europe/Paris"
@@ -132,6 +141,7 @@ class AppConfig(_Strict):
     notifications: NotificationsConfig = NotificationsConfig()
     linky: LinkyConfig | None = None
     deye: DeyeConfig | None = None
+    velux: VeluxConfig | None = None
 
     @field_validator("timezone")
     @classmethod

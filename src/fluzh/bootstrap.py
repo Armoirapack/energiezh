@@ -14,6 +14,8 @@ from fluzh.adapters.storage.sqlite import SqliteHistoryStore
 from fluzh.adapters.tic.protocol import TicMode
 from fluzh.adapters.tic.serial_source import TicSerialSource, serial_opener
 from fluzh.adapters.tic.simulator import Scenario, TicSimulatorSource
+from fluzh.adapters.velux.homekit import HomeKitCovers, aiohomekit_opener, read_pairing_file
+from fluzh.adapters.velux.simulator import SimulatedCovers
 from fluzh.core.alerts import (
     AlertEngine,
     AlertService,
@@ -27,12 +29,14 @@ from fluzh.core.alerts import (
 from fluzh.core.backup import BackupService
 from fluzh.core.bus import EventBus
 from fluzh.core.config import AppConfig
+from fluzh.core.covers import CoverService
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveState
 from fluzh.core.recorder import Recorder
 from fluzh.core.runtime import Runtime, Service
 from fluzh.domain.clock import utcnow
 from fluzh.domain.notification import Notification, Priority
+from fluzh.ports.cover import CoverDriver
 from fluzh.ports.notifier import Notifier
 from fluzh.ports.source import Source
 
@@ -85,11 +89,40 @@ def backup_dir(config: AppConfig) -> Path:
     return storage_path(config).parent / "backups"
 
 
+def pairing_file(config: AppConfig) -> Path:
+    """Clés d'appairage du hub Velux, à côté de la base (VLX-08)."""
+    if config.velux is not None and config.velux.pairing_file is not None:
+        return config.velux.pairing_file
+    return storage_path(config).parent / "velux" / "pairing.json"
+
+
+def build_cover_driver(config: AppConfig) -> CoverDriver | None:
+    """Volets (spec 007) ; ``None``, avec un message, s'ils ne sont pas utilisables (VLX-09)."""
+    vc = config.velux
+    if vc is None:
+        log.info("Volets désactivés (pas de section velux)")
+        return None
+    if vc.mode == "simulator":
+        return SimulatedCovers(vc.volets)
+    path = pairing_file(config)
+    try:
+        pairing = read_pairing_file(path)
+    except FileNotFoundError:
+        log.warning("Volets désactivés : pas d'appairage dans %s (« fluzh velux-pair »)", path)
+        return None
+    except (OSError, ValueError) as exc:
+        log.warning("Volets désactivés : appairage illisible dans %s (%s)", path, exc)
+        return None
+    return HomeKitCovers(aiohomekit_opener(pairing), vc.volets)
+
+
 def build_runtime(
-    config: AppConfig, push: WebPushNotifier | None = None
+    config: AppConfig,
+    push: WebPushNotifier | None = None,
+    covers: CoverDriver | None = None,
 ) -> tuple[Runtime, HistoryService | None]:
-    """Assemble sources, état en direct et, si activé, l'historique (enregistreur + service)
-    et les alertes (envoyées par ``push``)."""
+    """Assemble sources, état en direct et, si activé, l'historique (enregistreur + service),
+    les alertes (envoyées par ``push``) et les volets (``covers``)."""
     max_age = {LINKY: timedelta(minutes=2)}  # WEB-04
     if config.deye is not None:
         max_age[DEYE] = max(
@@ -117,7 +150,8 @@ def build_runtime(
         history = HistoryService(store, config.tz, linky_source=LINKY, production_source=DEYE)
     if push is not None:
         services.append(build_alerts(config, live, push))
-    return Runtime(build_sources(config), live, bus, services), history
+    cover_service = CoverService(covers, bus) if covers is not None else None
+    return Runtime(build_sources(config), live, bus, services, cover_service), history
 
 
 def build_push(config: AppConfig) -> WebPushNotifier | None:

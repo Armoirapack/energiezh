@@ -34,6 +34,13 @@ web:
 #   quiet_end: "07:00"
 #   surplus_min_w: 100
 
+# Volets roulants Velux (spec 007) — supprimer la section si absent.
+# homekit : hub VELUX ACTIVE appairé par « fluzh velux-pair » ; simulator : 8 volets fictifs.
+# velux:
+#   mode: homekit
+#   volets:                          # n° de série donné par le hub → nom affiché, dans l'ordre
+#     "<numéro de série>": "<nom>"   # le journal de Fluzh affiche les numéros inconnus
+
 # Compteur Linky (sortie TIC)
 linky:
   source: simulator        # simulator (sans matériel) | serial (clé USB TIC)
