@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Validée, en cours | 2026-12-08 | 0.6.0 |
+| Livrée | 2026-12-09 | 0.6.0 |
 
 Remplace la [spec 003](003-acces-distant.md) (Tailscale). Décision : [ADR 0008](../adr/0008-acces-familial-cloudflare.md).
 
@@ -68,7 +68,7 @@ auth:
 
 ## Nettoyage
 
-Une fois FAM-08 validé : retirer Tailscale et l'ancien accès local. La liste complète est dans [migration-fluzh.md](../migration-fluzh.md).
+FAM-08 validé le 2026-12-09 sur les deux iPhone. FAM-09 : port local fermé et redirection vers Access vérifiés le même jour. Une fois FAM-08 validé : retirer Tailscale (fait le 2026-12-09 sur le Pi) et l'ancien accès local. La liste complète est dans [migration-fluzh.md](../migration-fluzh.md).
 
 ## Hors périmètre
 

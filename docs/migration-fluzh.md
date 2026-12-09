@@ -24,6 +24,8 @@ Règle : on ne retire l'ancien **qu'une fois le nouveau vérifié**. Chaque bloc
 
 ## B. Après l'accès par fluzh.fr, version 0.6.0 (FAM-08 validé)
 
+État au 2026-12-09 : 0.6.0 déployée, FAM-08 validé, Tailscale retiré du Pi. Restent la console Tailscale et les téléphones.
+
 | Où | Quoi | Comment |
 |---|---|---|
 | Pi | Relais HTTPS de Tailscale | `sudo tailscale serve reset` |

@@ -28,7 +28,7 @@ web:
 # notifications:
 #   ntfy:
 #     topic: fluzh-XXXXXXXXXXXXXXXXXXXX   # nom long et aléatoire : c'est le « mot de passe »
-#   click_url: https://fluzh.<tailnet>.ts.net
+#   click_url: https://fluzh.fr
 #   quiet_start: "22:00"   # heures calmes : rien n'est envoyé
 #   quiet_end: "07:00"
 #   surplus_min_w: 100

@@ -303,7 +303,7 @@ Règles et réglages : [spec 004](spec/004-alertes.md).
    notifications:
      ntfy:
        topic: fluzh-XXXXXXXXXXXXXXXXXXXX
-     click_url: https://fluzh.<tailnet>.ts.net
+     click_url: https://fluzh.fr
    ```
    puis `cd ~/fluzh && docker compose restart`. La notification « fluzh … a démarré » arrive dans la minute.
 4. **Essai à tout moment** : `docker exec fluzh fluzh notify-test`.

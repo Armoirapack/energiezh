@@ -44,7 +44,7 @@ fluzh est le **cerveau énergétique de la maison**. Il observe la consommation,
 | 3. Accès distant et iPhone | Tailscale, HTTPS, application installable sur l'écran d'accueil | [003](003-acces-distant.md) : livrée, remplacée par 005 | 0.3.0 |
 | 4. Alertes | Moteur de règles, notifications ntfy | [004](004-alertes.md) : livrée | 0.4.0 |
 | 5. Renommage | fluzh devient Fluzh, migration du Pi | [ADR 0007](../adr/0007-nom-fluzh.md), [brief](../fluzh-brief.md) | 0.5.0 |
-| 6. Accès familial | https://fluzh.fr, Cloudflare Tunnel et Access, identité vérifiée par l'application, retrait de Tailscale | [005](005-acces-familial.md) : à relire | 0.6.0 |
+| 6. Accès familial | https://fluzh.fr, Cloudflare Tunnel et Access, identité vérifiée par l'application, retrait de Tailscale | [005](005-acces-familial.md) : livrée | 0.6.0 |
 | 7. Notifications web | Web Push à la place de ntfy, pour chaque membre de la famille | [006](006-notifications-web.md) : à relire | 0.7.0 |
 | 8. Prévisions | Prévision de production et de consommation (habitudes, température), conseils la veille et à J+2 ou J+3, bilans en euros | [étude](../etudes/previsions-et-simulations.md), spec à écrire | 0.8.0 |
 | 9. Volets Velux | Pilotage HomeKit local du hub VELUX ACTIVE, page de contrôle, automatismes en mode conseil puis actif | [étude](../etudes/velux.md) | 0.9.0 |
