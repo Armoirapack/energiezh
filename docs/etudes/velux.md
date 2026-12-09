@@ -9,7 +9,7 @@
 Faire piloter les volets roulants Velux par fluzh :
 
 - **automatiquement** : protéger de la chaleur l'été, capter le soleil l'hiver, fermer la nuit, protéger des intempéries ;
-- **manuellement**, depuis la page de Fluzh, **à la maison comme à distance**.
+- **manuellement**, depuis la page de Fluzh, **à la maison comme à distance**, par **tous les membres de la famille, pour tous les volets** (décidé le 2026-12-09).
 
 Deux familles de critères guident les automatismes :
 
@@ -45,8 +45,8 @@ Conséquences :
 | EX-6 | Expliquer chaque décision : un journal indique ce qui a été fait, ou aurait été fait, et pourquoi |
 | EX-7 | Sécurité : aucun pilotage possible sans authentification ; aucun port ouvert sur la box internet |
 | EX-8 | **Usage par pièce** : chaque volet appartient à une pièce, et chaque pièce peut avoir son propre profil d'usage (§6 bis), réglable dans la configuration sans modifier le code |
-| EX-9 | **Chambres des enfants** : les volets des deux chambres ne s'ouvrent **jamais automatiquement le week-end ni pendant les vacances scolaires de la zone B**. Fluzh peut toujours les **fermer** (soir, chaleur, grêle), et on peut toujours les ouvrir à la main ou depuis Fluzh. Les jours d'école, règle normale |
-| EX-10 | **Calendrier** : Fluzh connaît les week-ends et les vacances scolaires de la zone B (calendrier officiel de l'Éducation nationale, gardé en cache sur le Pi). Si le calendrier est inconnu, il se comporte comme un jour sans école : pas d'ouverture automatique des chambres concernées |
+| EX-9 | **Chambres des enfants** : les volets des deux chambres ne s'ouvrent **jamais automatiquement le week-end, les jours fériés ni pendant les vacances scolaires de la zone B**. Fluzh peut toujours les **fermer** (soir, chaleur, grêle), et on peut toujours les ouvrir à la main ou depuis Fluzh. Les jours d'école, règle normale |
+| EX-10 | **Calendrier** : Fluzh connaît les week-ends, les jours fériés (calculés sur le Pi, Pâques et Pentecôte comprises) et les vacances scolaires de la zone B (calendrier officiel de l'Éducation nationale, gardé en cache sur le Pi). Si le calendrier est inconnu, il se comporte comme un jour sans école : pas d'ouverture automatique des chambres concernées |
 
 ## 4. Options d'intégration
 
@@ -80,7 +80,7 @@ Conséquences :
 - **Position du soleil** : calculée localement (azimut et hauteur), à partir des coordonnées de la maison.
 - **Moteur de règles** : celui de l'étape 3 de la feuille de route, réutilisé.
 - **Page web** : une section « Volets » (boutons, position, automatisme actif ou en pause, dernière décision et sa raison).
-- **Accès à distance** : par fluzh.fr, avec l'identité vérifiée par l'application ([spec 005](../spec/005-acces-familial.md), à faire **avant** de permettre le pilotage à distance). Les droits de pilotage par personne restent à définir.
+- **Accès à distance** : par fluzh.fr, avec l'identité vérifiée par l'application ([spec 005](../spec/005-acces-familial.md), à faire **avant** de permettre le pilotage à distance). Droits : toute personne autorisée à entrer dans Fluzh pilote tous les volets (décidé le 2026-12-09).
 
 ## 6. Règles d'automatisme
 
@@ -116,7 +116,7 @@ Les règles sont évaluées par ordre de **priorité** : la première qui s'appl
 
 | # | Pièces concernées | Situation | Action |
 |---|---|---|---|
-| R8 | Chambres de Gaspar et de Selma (profil « grasse matinée ») | **Samedi, dimanche, ou jour de vacances scolaires de la zone B** | **Pas d'ouverture automatique** de la journée. Les fermetures (R1 soir, R3 chaleur, R4 grêle) restent permises. Le volet n'est rouvert qu'à la main, depuis Fluzh ou par la règle normale le prochain jour d'école |
+| R8 | Chambres de Gaspar et de Selma (profil « grasse matinée ») | **Samedi, dimanche, jour férié, ou jour de vacances scolaires de la zone B** | **Pas d'ouverture automatique** de la journée. Les fermetures (R1 soir, R3 chaleur, R4 grêle) restent permises. Le volet n'est rouvert qu'à la main, depuis Fluzh ou par la règle normale le prochain jour d'école |
 | — | Autres pièces | Tous les jours | Règles du §6, sans profil particulier |
 
 Les profils sont décrits dans la configuration du Pi, par exemple :
@@ -125,7 +125,7 @@ Les profils sont décrits dans la configuration du Pi, par exemple :
 velux:
   profils:
     grasse_matinee:
-      pas_d_ouverture_auto: [week-end, vacances_zone_b]
+      pas_d_ouverture_auto: [week-end, jours_feries, vacances_zone_b]
   volets:
     "<nom du volet, chambre de Gaspar>": { piece: chambre_gaspar, profil: grasse_matinee }
     "<nom du volet, chambre de Selma>":  { piece: chambre_selma,  profil: grasse_matinee }
@@ -158,7 +158,7 @@ Prérequis : historique (0.2) et moteur de règles (0.4), déjà livrés. La mé
 | Étape | Contenu | Résultat |
 |---|---|---|
 | **V1 — Test de connexion** | Retirer le hub de l'app Maison ; appairer fluzh ; lister les volets ; lire positions, batterie, capteurs ; bouger **un** volet ; répondre aux questions du §7 | Faisabilité confirmée (ou bascule vers l'option B) |
-| **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page, droits de pilotage par personne | Pilotage manuel local et à distance |
+| **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page (tous les volets pour tout le monde) | Pilotage manuel local et à distance |
 | **V3 — Mode conseil** | Position du soleil, météo, calendrier (week-ends, vacances zone B), profils de pièce, règles R1 à R8, quota, journal des décisions | Décisions observées sans risque |
 | **V4 — Mode actif** | Activation, réglages issus de V3 | Automatismes en service |
 
@@ -169,5 +169,5 @@ Chaque étape aura sa spec (`docs/spec/`) avec des critères d'acceptation numé
 1. **Pluie ordinaire** (R6) : ne rien faire (proposé), ou fermer.
 2. **Valeurs des paramètres** du §6.
 3. Règles particulières par pièce : **décidé le 2026-12-09** pour les chambres de Gaspar et de Selma (R8, EX-9). Autres pièces : aucune pour l'instant.
-4. **Jours fériés** (hors vacances et week-ends) : les traiter comme un week-end pour R8 ? Proposition : oui.
-5. **Droits de pilotage** : tout le monde pilote tous les volets, ou chaque enfant seulement le sien ?
+4. **Jours fériés** : **décidé le 2026-12-09**, ils comptent comme un week-end pour R8.
+5. **Droits de pilotage** : **décidé le 2026-12-09**, tout le monde pilote tous les volets.
