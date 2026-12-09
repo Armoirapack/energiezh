@@ -2,7 +2,7 @@
 
 | Statut | Date | Suite |
 |---|---|---|
-| Étude terminée — décisions marquées « à valider » ; exigences d'usage ajoutées le 2026-12-09 | 2026-12-09 | **Étape 8 de la [feuille de route](../spec/000-vision.md#feuille-de-route) (0.8.0)**, avancée avant les prévisions à la demande de l'utilisateur |
+| Étude terminée ; test de connexion (V1) **réussi le 2026-12-09** ; décisions encore ouvertes : R6 et paramètres du §6 | 2026-12-09 | **Étape 8 de la [feuille de route](../spec/000-vision.md#feuille-de-route) (0.8.0)**, avancée avant les prévisions à la demande de l'utilisateur |
 
 ## 1. Objectif
 
@@ -22,9 +22,9 @@ Deux familles de critères guident les automatismes :
 |---|---|
 | Volets | **8 volets roulants Velux solaires** : chaque volet a un panneau et une batterie, donc un nombre de mouvements à économiser |
 | Fenêtres | Fenêtres de toit, toutes orientées **sud-est**, **comme les panneaux photovoltaïques** |
-| Hub | **VELUX ACTIVE with NETATMO** (modèle NXG01E / 3LG E01 EU) : WiFi, radio io-homecontrol 868 MHz, **HomeKit** (passerelle). Actuellement appairé à l'app Maison d'Apple |
+| Hub | **VELUX ACTIVE with NETATMO** (modèle NXG01E / 3LG E01 EU) : WiFi, radio io-homecontrol 868 MHz, **HomeKit** (passerelle). **Appairé à Fluzh depuis le 2026-12-09** (retiré de l'app Maison). Pas de compte Velux Active |
 | Code d'appairage HomeKit | Sur l'étiquette du hub. **Ne jamais le recopier dans le dépôt** |
-| Noms des volets | Ceux donnés dans l'app Velux Active ou l'app Maison. Fluzh les lira sur le hub au test de connexion (V1) ; la correspondance avec les pièces sera faite à ce moment-là, dans la configuration du Pi |
+| Noms des volets | **Le hub ne transmet pas les noms** (chaque volet s'appelle « Roller Shutter »). La correspondance volet ↔ pièce a été faite au test V1, en ouvrant les volets un par un ; elle est gardée dans la configuration du Pi, pas dans le dépôt |
 | Chambres des enfants | **Deux chambres, un Velux à volet roulant chacune** : règle d'usage particulière (§6 bis) |
 
 Conséquences :
@@ -39,7 +39,7 @@ Conséquences :
 |---|---|
 | EX-1 | Ouvrir, fermer ou régler la position de chaque volet depuis la page de Fluzh, à la maison et à distance |
 | EX-2 | Automatismes décrits au §6, réglables sans modifier le code |
-| EX-3 | **Ne jamais être indispensable** : si fluzh est arrêté, les volets restent pilotables par l'app Velux Active (y compris à distance, via le cloud Velux) et par les télécommandes |
+| EX-3 | **Ne jamais être indispensable** : si fluzh est arrêté, les volets restent pilotables par les **télécommandes** (vérifié le 2026-12-09 après la réinitialisation du hub). La famille n'utilise pas l'app Velux Active. On peut rendre le hub à l'app Maison sans réinitialisation (§7, retour arrière) |
 | EX-4 | Respecter le pilotage manuel : un volet bougé à la main n'est pas contredit (§6, R7) |
 | EX-5 | Économiser la batterie des volets solaires (quota de mouvements, §6) |
 | EX-6 | Expliquer chaque décision : un journal indique ce qui a été fait, ou aurait été fait, et pourquoi |
@@ -52,11 +52,11 @@ Conséquences :
 
 | Option | Principe | Avantages | Inconvénients |
 |---|---|---|---|
-| **A. HomeKit local** ✅ **retenue** | fluzh devient le contrôleur HomeKit du hub (bibliothèque Python `aiohomekit`, utilisée par Home Assistant) | Gratuit, local, sans cloud. Donne aussi accès aux capteurs du hub (température, humidité, CO₂) | Le hub doit être **retiré de l'app Maison d'Apple** (un seul contrôleur HomeKit). Siri et l'app Maison ne pilotent plus les volets |
+| **A. HomeKit local** ✅ **retenue** | fluzh devient le contrôleur HomeKit du hub (bibliothèque Python `aiohomekit`, utilisée par Home Assistant) | Gratuit, local, sans cloud. (Les capteurs du hub ne sont pas exposés en HomeKit : constaté en V1) | Le hub doit être **retiré de l'app Maison d'Apple** (un seul contrôleur HomeKit). Siri et l'app Maison ne pilotent plus les volets |
 | B. Interface VELUX KLF 200 (repli) | Boîtier Velux officiel avec interface locale (`pyvlx`) | Officiel, stable ; l'app Maison est conservée | 150 à 200 € ; un boîtier de plus à associer aux moteurs |
 | C. Cloud Velux / Netatmo ❌ | Interface en ligne du fabricant | Rien à installer | Non officielle, peut cesser de fonctionner ; dépend d'Internet |
 
-**Décision proposée : option A**, acceptée par l'utilisateur : le pilotage manuel passe par fluzh. **Repli : option B** si le test de connexion (§8, V1) échoue. Une évolution possible : fluzh se présente lui-même comme un appareil HomeKit (`HAP-python`), pour rendre les volets à l'app Maison et à Siri.
+**Décision : option A**, acceptée par l'utilisateur et **confirmée par le test V1 du 2026-12-09** ([ADR 0010](../adr/0010-velux-homekit-local.md)) : le pilotage manuel passe par fluzh. L'option B reste le repli si l'appairage se révélait instable. Une évolution possible : fluzh se présente lui-même comme un appareil HomeKit (`HAP-python`), pour rendre les volets à l'app Maison et à Siri.
 
 ## 5. Architecture cible
 
@@ -69,10 +69,10 @@ Conséquences :
         │ - météo Open-Meteo (prévisions,        │ (§6) + quota            │  └ adaptateur HomeKit
         │   pluie, grêle, neige, température)    │ + journal des décisions │      (aiohomekit)
         │ - position du soleil (calcul local)    │                         │        │
-        │ - capteurs du hub (T°, humidité, CO₂)  │                         │        ▼
+        │                                        │                         │        ▼
         └────────────────────────────────────────┴─────────────────────────┘   Hub VELUX ACTIVE
                                                                                    │ io-homecontrol
-  App Velux Active (secours, cloud) ─────────────────────────────────────────►  8 volets
+  Télécommandes (secours) ───────────────────────────────────────────────────►  8 volets
 ```
 
 - **Nouveau port** `Cover` (dans `ports/`) : lister les volets, lire leur position, demander une position (0-100 %), être prévenu des mouvements.
@@ -140,16 +140,26 @@ Les noms des volets et les prénoms restent dans la configuration du Pi, pas dan
 1. **Mode conseil** (1 à 2 semaines) : fluzh **écrit** dans le journal ce qu'il aurait fait, sans bouger les volets. On ajuste les paramètres.
 2. **Mode actif** : fluzh agit. Le mode conseil reste disponible à tout moment.
 
-## 7. Risques et points à vérifier lors du test de connexion
+## 7. Risques et résultats du test de connexion (V1, 2026-12-09)
 
-| Point | Pourquoi c'est important | Si le résultat est mauvais |
-|---|---|---|
-| Les 8 volets sont-ils visibles individuellement en HomeKit ? | Pilotage par pièce | Pilotage par groupe ; sinon option B |
-| La position réelle est-elle remontée, et les mouvements manuels signalés en direct ? | Règle R7, affichage | Relecture périodique des positions |
-| Le niveau de batterie des volets est-il disponible ? | Quota adapté à la batterie | Quota fixe (§6) |
-| Stabilité de l'appairage HomeKit sur plusieurs jours | Fiabilité | Reconnexion automatique ; sinon option B |
-| **Programmes existants dans l'app Velux Active ou l'app Maison** | Conflit avec les règles de Fluzh | **Les désactiver** avant le mode actif |
-| Retour arrière | Pouvoir rendre le hub à l'app Maison | Retirer l'appairage fluzh, puis réappairer dans l'app Maison avec le code de l'étiquette |
+| Point | Pourquoi c'est important | Résultat du test V1 | Conséquence |
+|---|---|---|---|
+| Les 8 volets sont-ils visibles individuellement en HomeKit ? | Pilotage par pièce | ✅ **Oui** : 8 volets roulants distincts, chacun avec son numéro de série | Pilotage volet par volet |
+| Les noms sont-ils transmis ? | Affichage | ❌ **Non** : tous s'appellent « Roller Shutter » | Correspondance numéro de série → nom dans la configuration du Pi (faite en V1) |
+| Position réelle et commande | Pilotage, affichage, règle R7 | ✅ Position réelle, position voulue (0 à 100 %) et état du mouvement, lisibles et pilotables. Les caractéristiques annoncent des notifications en direct | Les mouvements par télécommande seront vérifiés en V2 (VLX-11) |
+| Niveau de batterie des volets | Quota adapté à la batterie | ❌ **Non exposé** | Quota fixe (§6) |
+| Capteurs du hub (température, humidité, CO₂, pluie) | Règles climat | ❌ **Non exposés** | Météo en ligne (Open-Meteo) pour R3 à R6 |
+| Fiabilité de la radio | Commandes fiables | ⚠️ Une lecture a échoué une fois (« impossible de communiquer ») juste après un mouvement ; la lecture suivante, 10 s plus tard, a réussi | Nouvelles tentatives avant de signaler une erreur (VLX-04) |
+| Joindre le hub depuis Docker | Pas de changement réseau | ✅ Fluzh joint le hub depuis le réseau Docker habituel, avec l'adresse mémorisée à l'appairage | **Réserver l'adresse IP du hub dans la box** (bail fixe) |
+| Stabilité de l'appairage HomeKit sur plusieurs jours | Fiabilité | À observer pendant V2 | Reconnexion automatique ; sinon option B |
+| Programmes existants dans l'app Velux Active ou l'app Maison | Conflit avec les règles de Fluzh | ✅ Aucun : le hub n'est plus dans l'app Maison et il n'y a pas de compte Velux Active | — |
+| Retour arrière | Pouvoir rendre le hub à l'app Maison | Possible : Fluzh retire son appairage (VLX-08), puis on ajoute le hub dans l'app Maison avec le code de l'étiquette | Aucune réinitialisation nécessaire |
+
+Leçons de l'appairage (pour le [guide de déploiement](../deploiement-raspberry.md)) :
+
+- **Réinitialiser HomeKit** : maintenir le **bouton rond ⚙** du hub jusqu'au clignotement rouge, relâcher, puis un appui bref pour confirmer. Ne pas utiliser le petit trou (clé de sécurité io-homecontrol). La réinitialisation efface le WiFi et l'appairage, garde les volets et les télécommandes, et **change l'identifiant HomeKit du hub**.
+- Après une réinitialisation, l'app Maison redonne le WiFi au hub ; on retire ensuite le hub de l'app Maison avant d'appairer Fluzh.
+- La commande `pair` de `aiohomekitctl` 4.0.1 écrit un fichier vide : l'appairage de Fluzh enregistre et relit les clés avant d'annoncer la réussite (VLX-08).
 
 ## 8. Découpage proposé
 
@@ -157,8 +167,8 @@ Prérequis : historique (0.2) et moteur de règles (0.4), déjà livrés. La mé
 
 | Étape | Contenu | Résultat |
 |---|---|---|
-| **V1 — Test de connexion** | Retirer le hub de l'app Maison ; appairer fluzh ; lister les volets ; lire positions, batterie, capteurs ; bouger **un** volet ; répondre aux questions du §7 | Faisabilité confirmée (ou bascule vers l'option B) |
-| **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page (tous les volets pour tout le monde) | Pilotage manuel local et à distance |
+| **V1 — Test de connexion** ✅ | Retirer le hub de l'app Maison ; appairer fluzh ; lister les volets ; lire positions, batterie, capteurs ; bouger **un** volet ; répondre aux questions du §7 | **Fait le 2026-12-09** : faisabilité confirmée, 7 volets sur 8 bougés et identifiés (le 8e déduit) |
+| **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page (tous les volets pour tout le monde) : [spec 007](../spec/007-volets-pilotage-manuel.md) | Pilotage manuel local et à distance |
 | **V3 — Mode conseil** | Position du soleil, météo, calendrier (week-ends, vacances zone B), profils de pièce, règles R1 à R8, quota, journal des décisions | Décisions observées sans risque |
 | **V4 — Mode actif** | Activation, réglages issus de V3 | Automatismes en service |
 
