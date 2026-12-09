@@ -39,7 +39,7 @@ def test_fichier_valide(tmp_path: Path) -> None:
         ("web: [\n", "YAML invalide"),
         ("timezone: Europe/Quimper\n", "invalide"),
         ("storage:\n  sample_retention_days: 0\n", "invalide"),
-        ("notifications:\n  ntfy:\n    topic: avec espace\n", "invalide"),
+        ("notifications:\n  ntfy:\n    topic: fluzh-abc\n", "invalide"),  # ntfy retiré (WPN-10)
     ],
 )
 def test_fichier_incorrect(tmp_path: Path, contenu: str, message: str) -> None:
@@ -104,4 +104,4 @@ def test_heures_calmes_avec_ou_sans_guillemets(tmp_path: Path) -> None:
     f.write_text('notifications:\n  quiet_start: 21:30\n  quiet_end: "06:45"\n', encoding="utf-8")
     cfg = load_config(f).notifications
     assert (cfg.quiet_start, cfg.quiet_end) == (time(21, 30), time(6, 45))
-    assert cfg.ntfy is None
+    assert cfg.webpush is None

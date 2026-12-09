@@ -9,9 +9,9 @@ Avec `https://fluzh.fr` (ADR 0008), Fluzh a une adresse HTTPS stable. Il peut do
 
 ## Décision
 - Fluzh envoie ses alertes par **Web Push** (le standard des navigateurs, avec des clés VAPID). Un nouvel adaptateur `Notifier` s'en charge. Le moteur de règles et les règles ne changent pas.
-- Chaque personne active les alertes **sur chacun de ses appareils**, en touchant « Activer les alertes » dans l'application installée sur l'écran d'accueil.
+- Les alertes sont **désactivées par défaut**. Chaque personne qui le souhaite les active elle-même, **sur chacun de ses appareils**, en touchant « Activer les alertes » dans l'application installée sur l'écran d'accueil. Précision du 2026-12-09.
 - Le contenu de chaque notification est **chiffré de bout en bout** entre le Pi et l'appareil. Apple ou Google ne font que l'acheminer, sans pouvoir le lire. Le Pi les contacte en **sortie** : le tunnel n'est pas utilisé pour l'envoi.
-- **ntfy est retiré** (code, configuration, documentation) une fois les notifications web vérifiées sur les téléphones de la famille.
+- **ntfy est retiré** (code, configuration, documentation) dans la même version (0.7.0) : il n'a jamais été configuré sur un appareil.
 
 ## Conséquences
 - Sur iPhone, il faut **iOS 16.4 ou plus récent**, avec Fluzh ajouté à l'écran d'accueil depuis Safari. Sur Android, cela marche dans Chrome, installé ou non.

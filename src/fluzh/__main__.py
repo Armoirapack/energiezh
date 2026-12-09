@@ -3,7 +3,8 @@
 Commandes :
   fluzh [--config fichier.yaml]            démarre l'application (par défaut)
   fluzh tic-dump --port /dev/serial0       diagnostic de la liaison TIC du Linky
-  fluzh notify-test                        envoie une notification d'essai (ntfy)
+  fluzh push-keys                          crée les clés des notifications web (une fois)
+  fluzh notify-test                        envoie une notification d'essai aux appareils abonnés
 """
 
 import argparse
@@ -46,7 +47,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     dump.add_argument(
         "--record", type=Path, help="enregistre les trames (anonymisées) dans ce fichier"
     )
-    commands.add_parser("notify-test", help="envoie une notification d'essai (ntfy)")
+    commands.add_parser("push-keys", help="crée les clés des notifications web (une fois)")
+    commands.add_parser("notify-test", help="envoie une notification d'essai aux appareils abonnés")
     return parser.parse_args(argv)
 
 
@@ -76,9 +78,33 @@ def _tic_dump(args: argparse.Namespace) -> int:
     return 0 if stats.frames_ok else 1
 
 
+def _push_keys(config_path: Path | None) -> int:
+    """WPN-06 : crée les clés VAPID ; refuse de remplacer des clés existantes."""
+    from fluzh.adapters.notify.webpush import VapidKeys
+    from fluzh.bootstrap import vapid_dir
+
+    try:
+        config = load_config(config_path)
+    except ConfigError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 2
+    directory = vapid_dir(config)
+    if VapidKeys.load(directory) is not None:
+        print(
+            f"Les clés existent déjà dans {directory} : rien n'est changé. Les remplacer "
+            "obligerait chaque appareil à réactiver les alertes.",
+            file=sys.stderr,
+        )
+        return 1
+    keys = VapidKeys.create(directory)
+    print(f"Clés créées dans {directory}. Clé publique : {keys.public_key}")
+    print("Redémarrez Fluzh pour activer les notifications.")
+    return 0
+
+
 def _notify_test(config_path: Path | None) -> int:
-    """ALR-09 : 0 envoyé, 1 échec d'envoi, 2 configuration absente ou invalide."""
-    from fluzh.bootstrap import build_notifier
+    """WPN-07 : 0 au moins un envoi réussi, 1 aucun, 2 notifications indisponibles."""
+    from fluzh.bootstrap import build_push
     from fluzh.domain.notification import Notification
 
     try:
@@ -86,28 +112,30 @@ def _notify_test(config_path: Path | None) -> int:
     except ConfigError as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         return 2
-    notifier = build_notifier(config)
-    if notifier is None:
-        print("Erreur : aucune section notifications.ntfy dans la configuration.", file=sys.stderr)
-        return 2
-    try:
-        notifier.send(
-            Notification(
-                "Essai Fluzh",
-                "Les notifications fonctionnent.",
-                tags=("white_check_mark",),
-            )
+    push = build_push(config)
+    if push is None:
+        print(
+            "Erreur : notifications désactivées (section notifications.webpush, adresses "
+            "ou clés manquantes : voir « fluzh push-keys »).",
+            file=sys.stderr,
         )
-    except OSError as exc:
-        print(f"Échec de l'envoi : {exc}", file=sys.stderr)
-        return 1
-    print("Notification d'essai envoyée.")
-    return 0
+        return 2
+    report = push.send_all(
+        Notification("Essai Fluzh", "Les notifications fonctionnent.", tags=("white_check_mark",))
+    )
+    if report.total == 0:
+        print("Erreur : aucun appareil abonné. Activez les alertes dans Fluzh.", file=sys.stderr)
+        return 2
+    print(
+        f"Envoyée à {report.sent} appareil(s) sur {report.total}"
+        f" ({report.gone} abonnement(s) disparu(s), {report.failed} échec(s))."
+    )
+    return 0 if report.sent else 1
 
 
 def _serve(config_path: Path | None) -> int:
     from fluzh.adapters.web.app import create_app
-    from fluzh.bootstrap import build_runtime
+    from fluzh.bootstrap import build_push, build_runtime
 
     try:
         config = load_config(config_path)
@@ -117,9 +145,10 @@ def _serve(config_path: Path | None) -> int:
     logging.basicConfig(
         level=config.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    runtime, history = build_runtime(config)
+    push = build_push(config)
+    runtime, history = build_runtime(config, push)
     uvicorn.run(
-        create_app(config, runtime, history=history),
+        create_app(config, runtime, history=history, push=push),
         host=config.web.host,
         port=config.web.port,
         log_level=config.log_level.lower(),
@@ -131,6 +160,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     if args.command == "tic-dump":
         return _tic_dump(args)
+    if args.command == "push-keys":
+        return _push_keys(args.config)
     if args.command == "notify-test":
         return _notify_test(args.config)
     return _serve(args.config)

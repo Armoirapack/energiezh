@@ -271,7 +271,7 @@ class Recorder:
 
     def send(self, n: Notification) -> None:
         if self.fail:
-            raise OSError("ntfy injoignable")
+            raise OSError("service d'envoi injoignable")
         self.sent.append(n)
 
 

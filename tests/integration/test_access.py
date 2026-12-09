@@ -107,7 +107,11 @@ def test_health_distant_avec_jeton(client: TestClient) -> None:
 @pytest.mark.spec("FAM-05")
 def test_personne_connectee(client: TestClient) -> None:
     me = client.get("/api/me", headers=auth("Bob@Exemple.fr")).json()
-    assert me == {"email": "bob@exemple.fr", "logout_url": "/cdn-cgi/access/logout"}
+    assert me == {
+        "email": "bob@exemple.fr",
+        "logout_url": "/cdn-cgi/access/logout",
+        "alerts": False,
+    }
 
 
 @pytest.mark.spec("FAM-05")
@@ -122,7 +126,7 @@ def test_pages_affichent_la_session(client: TestClient) -> None:
 def test_sans_controle_en_developpement(caplog: pytest.LogCaptureFixture) -> None:
     with make_client(AppConfig()) as c:
         assert c.get("/api/live").status_code == 200
-        assert c.get("/api/me").json() == {"email": None, "logout_url": None}
+        assert c.get("/api/me").json() == {"email": None, "logout_url": None, "alerts": False}
     assert "Contrôle d'accès désactivé" in caplog.text
 
 

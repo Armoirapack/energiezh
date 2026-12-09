@@ -4,15 +4,18 @@ from pathlib import Path
 import pytest
 
 from fluzh.adapters.deye.source import DeyeSource
+from fluzh.adapters.notify.webpush import VapidKeys, WebPushNotifier
 from fluzh.adapters.tic.serial_source import TicSerialSource
 from fluzh.adapters.tic.simulator import TicSimulatorSource
 from fluzh.bootstrap import (
     ENV_DATA_DIR,
     backup_dir,
     build_alerts,
+    build_push,
     build_runtime,
     build_sources,
     storage_path,
+    vapid_dir,
 )
 from fluzh.core.alerts import AlertService
 from fluzh.core.config import (
@@ -20,8 +23,8 @@ from fluzh.core.config import (
     DeyeConfig,
     LinkyConfig,
     NotificationsConfig,
-    NtfyConfig,
     StorageConfig,
+    WebPushConfig,
 )
 from fluzh.core.live import LiveState
 
@@ -80,15 +83,25 @@ def test_historique_desactive() -> None:
     assert list(runtime.services) == []
 
 
-def test_alertes_selon_la_configuration(tmp_path: Path) -> None:
-    ntfy = NotificationsConfig(ntfy=NtfyConfig(topic="fluzh-test"), startup=False)
+WEBPUSH = WebPushConfig(contact="mailto:admin@example.org")
+
+
+def push_config(tmp_path: Path, **kwargs: object) -> AppConfig:
+    """Configuration avec notifications web et clés créées."""
     config = AppConfig(
-        linky=LinkyConfig(),
-        deye=DEYE,
         storage=StorageConfig(path=tmp_path / "x.sqlite"),
-        notifications=ntfy,
+        notifications=NotificationsConfig(webpush=WEBPUSH, startup=False),
+        **kwargs,
     )
-    runtime, _ = build_runtime(config)
+    VapidKeys.create(vapid_dir(config))
+    return config
+
+
+def test_alertes_selon_la_configuration(tmp_path: Path) -> None:
+    config = push_config(tmp_path, linky=LinkyConfig(), deye=DEYE)
+    push = build_push(config)
+    assert isinstance(push, WebPushNotifier)
+    runtime, _ = build_runtime(config, push)
     assert [s.name for s in runtime.services] == ["historique", "sauvegarde", "alertes"]
     service = runtime.services[-1]
     assert isinstance(service, AlertService)
@@ -97,19 +110,43 @@ def test_alertes_selon_la_configuration(tmp_path: Path) -> None:
     assert service._startup is None
 
 
+class _NullNotifier:
+    def send(self, notification: object) -> None:
+        pass
+
+
 @pytest.mark.spec("ALR-08")
-def test_notification_de_demarrage(tmp_path: Path) -> None:
+def test_notification_de_demarrage() -> None:
     config = AppConfig(
         storage=StorageConfig(enabled=False),
-        notifications=NotificationsConfig(ntfy=NtfyConfig(topic="t")),
+        notifications=NotificationsConfig(webpush=WEBPUSH),
     )
-    runtime, _ = build_runtime(config)
-    (service,) = runtime.services
-    assert isinstance(service, AlertService)
+    service = build_alerts(config, LiveState(), _NullNotifier())
     assert service._startup is not None
     assert service._startup.title.startswith("Fluzh ")
     assert service._engine.rules == []
 
 
-def test_sans_ntfy_pas_d_alertes() -> None:
-    assert build_alerts(AppConfig(), LiveState()) is None
+@pytest.mark.spec("WPN-11")
+def test_sans_notifications_pas_d_alertes(tmp_path: Path) -> None:
+    storage = StorageConfig(path=tmp_path / "x.sqlite")
+    assert build_push(AppConfig(storage=storage)) is None
+    runtime, _ = build_runtime(AppConfig(storage=storage))
+    assert "alertes" not in [s.name for s in runtime.services]
+
+
+@pytest.mark.spec("WPN-06")
+def test_sans_cles_ou_sans_historique_pas_de_notifications(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    config = AppConfig(
+        storage=StorageConfig(path=tmp_path / "x.sqlite"),
+        notifications=NotificationsConfig(webpush=WEBPUSH),
+    )
+    assert build_push(config) is None
+    assert "fluzh push-keys" in caplog.text
+    assert not (tmp_path / "vapid").exists()  # jamais recréées toutes seules
+    no_storage = AppConfig(
+        storage=StorageConfig(enabled=False), notifications=NotificationsConfig(webpush=WEBPUSH)
+    )
+    assert build_push(no_storage) is None

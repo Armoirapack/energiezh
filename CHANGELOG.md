@@ -4,6 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+### Ajouté
+- **Alertes sur le téléphone par notifications web (spec 006, ADR 0009)**, sans application à installer : bouton « Activer les alertes » dans Fluzh ouvert depuis l'écran d'accueil. Le contenu est chiffré de bout en bout (RFC 8291) et les clés VAPID restent sur le Pi.
+- Les alertes sont **désactivées par défaut** : chacun les active lui-même, appareil par appareil.
+- `fluzh push-keys` crée les clés une fois, sans jamais les remplacer. `fluzh notify-test` envoie un essai à tous les appareils abonnés.
+- API : `GET /api/push/key`, `POST` et `DELETE /api/push/subscriptions`. Seuls les services d'envoi d'Apple, Google, Mozilla et Microsoft sont acceptés.
+
+### Retiré
+- **ntfy** : adaptateur, section `notifications.ntfy` et documentation (WPN-10). Il n'avait jamais été configuré.
+
 ## [0.6.0] - 2026-12-09
 
 ### Ajouté
