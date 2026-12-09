@@ -8,12 +8,26 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    BackgroundTasks,
+    FastAPI,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from fluzh import __version__
+from fluzh.adapters.notify.webpush import (
+    InvalidSubscriptionError,
+    WebPushNotifier,
+    check_subscription,
+)
 from fluzh.adapters.web.auth import (
     LOGOUT_URL,
     AccessMiddleware,
@@ -27,6 +41,8 @@ from fluzh.core.live import LiveSnapshot
 from fluzh.core.runtime import Runtime
 from fluzh.core.stats import EnergyBalance, Period
 from fluzh.domain.clock import Clock, utcnow
+from fluzh.domain.notification import Notification, Priority
+from fluzh.ports.push import PushSubscription
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +62,27 @@ class MeOut(BaseModel):
 
     email: str | None
     logout_url: str | None
+    alerts: bool = False  # les alertes peuvent être activées sur cet appareil (WPN-02)
+
+
+class PushKeyOut(BaseModel):
+    public_key: str
+
+
+class PushKeysIn(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class SubscriptionIn(BaseModel):
+    """Abonnement tel que le navigateur le donne (``PushSubscription.toJSON()``)."""
+
+    endpoint: str
+    keys: PushKeysIn
+
+
+class UnsubscribeIn(BaseModel):
+    endpoint: str
 
 
 class LiveValueOut(BaseModel):
@@ -136,11 +173,13 @@ def create_app(
     clock: Clock = utcnow,
     history: HistoryService | None = None,
     verifier: AccessVerifier | None = None,
+    push: WebPushNotifier | None = None,
 ) -> FastAPI:
     """Construit l'application web ; démarre et arrête les sources avec le serveur.
 
     Avec ``auth.mode: cloudflare_access``, chaque requête doit porter un jeton valide
     (spec 005) ; ``verifier`` remplace la vérification réelle dans les tests.
+    ``push`` : notifications web (spec 006), ``None`` si elles sont désactivées.
     """
 
     @contextlib.asynccontextmanager
@@ -170,6 +209,10 @@ def create_app(
         )
     app.add_middleware(SecurityHeadersMiddleware)  # ajouté en dernier : enveloppe aussi les refus
 
+    def user_email(request: Request) -> str | None:
+        email: str | None = getattr(request.state, "user_email", None)
+        return email
+
     def live() -> LiveOut:
         return LiveOut.from_snapshot(runtime.live.snapshot(clock()))
 
@@ -181,8 +224,56 @@ def create_app(
     @app.get("/api/me", response_model=MeOut, tags=["système"])
     def api_me(request: Request) -> MeOut:
         """Adresse de la personne connectée et lien de déconnexion (FAM-05)."""
-        email = getattr(request.state, "user_email", None)
-        return MeOut(email=email, logout_url=LOGOUT_URL if protected else None)
+        email = user_email(request)
+        return MeOut(
+            email=email,
+            logout_url=LOGOUT_URL if protected else None,
+            alerts=push is not None,
+        )
+
+    def require_push() -> WebPushNotifier:
+        if push is None:
+            raise HTTPException(404, "Notifications désactivées")
+        return push
+
+    @app.get("/api/push/key", response_model=PushKeyOut, tags=["notifications"])
+    def api_push_key() -> PushKeyOut:
+        """Clé publique VAPID, pour l'abonnement du navigateur (WPN-03)."""
+        return PushKeyOut(public_key=require_push().keys.public_key)
+
+    @app.post("/api/push/subscriptions", status_code=201, tags=["notifications"])
+    def api_subscribe(
+        body: SubscriptionIn, request: Request, background: BackgroundTasks
+    ) -> dict[str, bool]:
+        """Enregistre l'abonnement de cet appareil, puis lui envoie un essai (WPN-03)."""
+        notifier = require_push()
+        email = user_email(request)
+        try:
+            check_subscription(body.endpoint, body.keys.p256dh, body.keys.auth)
+        except InvalidSubscriptionError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        sub = PushSubscription(body.endpoint, body.keys.p256dh, body.keys.auth, email or "")
+        notifier.store.add(sub)
+        log.info("Alertes activées sur un appareil de %s", email or "(développement)")
+        background.add_task(
+            notifier.deliver,
+            sub,
+            Notification(
+                "Alertes activées",
+                "Cet appareil recevra les alertes de Fluzh.",
+                Priority.LOW,
+                ("white_check_mark",),
+            ),
+        )
+        return {"ok": True}
+
+    @app.delete("/api/push/subscriptions", status_code=204, tags=["notifications"])
+    def api_unsubscribe(body: UnsubscribeIn, request: Request) -> Response:
+        """Arrête les envois vers cet appareil (WPN-03)."""
+        notifier = require_push()
+        email = user_email(request)
+        notifier.store.remove(body.endpoint, email if protected else None)
+        return Response(status_code=204)
 
     @app.get("/api/live", response_model=LiveOut, tags=["temps réel"])
     def api_live() -> LiveOut:
@@ -245,6 +336,11 @@ def create_app(
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker() -> FileResponse:
+        """Service worker des notifications, à la racine pour couvrir tout le site (WPN-01)."""
+        return FileResponse(STATIC_DIR / "sw.js", media_type="text/javascript")
 
     @app.get("/historique", include_in_schema=False)
     def history_page() -> FileResponse:

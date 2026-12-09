@@ -75,36 +75,80 @@ def test_tic_dump_port_absent(capsys: pytest.CaptureFixture[str]) -> None:
     assert "impossible" in capsys.readouterr().err
 
 
-NTFY_CONFIG = "notifications:\n  ntfy:\n    topic: fluzh-test\n"
+def push_config(tmp_path: Path) -> Path:
+    f = tmp_path / "c.yaml"
+    f.write_text(
+        f"storage:\n  path: {tmp_path / 'f.sqlite'}\n"
+        "notifications:\n  webpush:\n    contact: mailto:admin@example.org\n",
+        encoding="utf-8",
+    )
+    return f
 
 
-@pytest.mark.spec("ALR-09")
+@pytest.mark.spec("WPN-06")
+def test_push_keys_cree_puis_refuse_de_remplacer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    f = push_config(tmp_path)
+    assert entry.main(["--config", str(f), "push-keys"]) == 0
+    assert "Clé publique" in capsys.readouterr().out
+    key = (tmp_path / "vapid" / "private_key.pem").read_bytes()
+    assert entry.main(["--config", str(f), "push-keys"]) == 1
+    assert "existent déjà" in capsys.readouterr().err
+    assert (tmp_path / "vapid" / "private_key.pem").read_bytes() == key
+
+
+def test_push_keys_configuration_invalide(tmp_path: Path) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text("web: [\n", encoding="utf-8")
+    assert entry.main(["--config", str(f), "push-keys"]) == 2
+
+
+def subscribe(tmp_path: Path) -> None:
+    from fluzh.adapters.storage.push_sqlite import SqlitePushStore
+    from tests.push import Browser
+
+    SqlitePushStore(tmp_path / "f.sqlite").add(Browser().subscription())
+
+
+@pytest.mark.spec("WPN-07")
 def test_notify_test_envoie(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    sent: list[Any] = []
-    monkeypatch.setattr(
-        "fluzh.adapters.notify.ntfy.NtfyNotifier.send", lambda self, n: sent.append(n)
-    )
-    f = tmp_path / "c.yaml"
-    f.write_text(NTFY_CONFIG, encoding="utf-8")
+    from tests.push import PushService
+
+    service = PushService()
+    monkeypatch.setattr("fluzh.adapters.notify.webpush.http_post", service)
+    f = push_config(tmp_path)
+    entry.main(["--config", str(f), "push-keys"])
+    assert entry.main(["--config", str(f), "notify-test"]) == 2  # personne d'abonné
+    assert "aucun appareil" in capsys.readouterr().err
+    subscribe(tmp_path)
     assert entry.main(["--config", str(f), "notify-test"]) == 0
-    assert sent[0].title == "Essai Fluzh"
-    assert "envoyée" in capsys.readouterr().out
+    assert "Envoyée à 1 appareil(s) sur 1" in capsys.readouterr().out
+    assert len(service.requests) == 1
 
 
-@pytest.mark.spec("ALR-09")
+@pytest.mark.spec("WPN-07")
 def test_notify_test_echec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(self: object, n: object) -> None:
-        raise OSError("ntfy injoignable")
+    from tests.push import APPLE, PushService
 
-    monkeypatch.setattr("fluzh.adapters.notify.ntfy.NtfyNotifier.send", fail)
-    f = tmp_path / "c.yaml"
-    f.write_text(NTFY_CONFIG, encoding="utf-8")
+    service = PushService(status={APPLE: 500})
+    monkeypatch.setattr("fluzh.adapters.notify.webpush.http_post", service)
+    f = push_config(tmp_path)
+    entry.main(["--config", str(f), "push-keys"])
+    subscribe(tmp_path)
     assert entry.main(["--config", str(f), "notify-test"]) == 1
 
 
-@pytest.mark.spec("ALR-09")
+@pytest.mark.spec("WPN-07")
+def test_notify_test_sans_cles(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = push_config(tmp_path)
+    assert entry.main(["--config", str(f), "notify-test"]) == 2
+    assert "push-keys" in capsys.readouterr().err
+
+
+@pytest.mark.spec("WPN-07")
 @pytest.mark.parametrize("content", ["log_level: INFO\n", "web: [\n"])
 def test_notify_test_sans_configuration(
     tmp_path: Path, content: str, capsys: pytest.CaptureFixture[str]

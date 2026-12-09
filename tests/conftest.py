@@ -53,3 +53,13 @@ async def wait_until(condition: Callable[[], bool], timeout: float = 3.0) -> Non
     async with asyncio.timeout(timeout):
         while not condition():
             await asyncio.sleep(0.005)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_push(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Aucun test n'envoie de vraie notification web (Apple, Google…)."""
+
+    def refuse(url: str, *args: object) -> int:
+        raise AssertionError(f"envoi réseau interdit pendant les tests : {url}")
+
+    monkeypatch.setattr("fluzh.adapters.notify.webpush.http_post", refuse)

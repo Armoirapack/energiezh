@@ -5,7 +5,7 @@ from enum import IntEnum
 
 
 class Priority(IntEnum):
-    """Priorités ntfy : de 1 (discrète) à 5 (urgente)."""
+    """De 1 (discrète) à 5 (urgente). 4 et 5 : envoi urgent (WPN-04)."""
 
     MIN = 1
     LOW = 2
@@ -19,4 +19,4 @@ class Notification:
     title: str
     message: str
     priority: Priority = Priority.DEFAULT
-    tags: tuple[str, ...] = ()  # noms d'emoji ntfy, ex. « sunny », « warning »
+    tags: tuple[str, ...] = ()  # icône affichée devant le titre : « sunny », « warning »…

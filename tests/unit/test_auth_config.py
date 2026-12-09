@@ -55,3 +55,12 @@ def test_domaine_d_equipe_verifie() -> None:
 def test_adresse_invalide_refusee() -> None:
     with pytest.raises(ValidationError, match="adresses invalides"):
         AuthConfig(allowed_emails=("pas-une-adresse",))
+
+
+def test_contact_des_notifications_obligatoire() -> None:
+    wp = AppConfig.model_validate(
+        {"notifications": {"webpush": {"contact": "mailto:a@exemple.fr"}}}
+    ).notifications.webpush
+    assert wp is not None
+    with pytest.raises(ValidationError, match="contact"):
+        AppConfig.model_validate({"notifications": {"webpush": {"contact": "admin"}}})

@@ -63,6 +63,13 @@
         <dl id="d-deye"></dl>
       </article>
     </section>
+
+    <!-- Notifications web (spec 006) : affiché seulement aux personnes autorisées -->
+    <section id="alerts" class="panel alerts" hidden>
+      <header class="panel__head"><h2>Alertes sur cet appareil</h2><span id="alerts-state" class="pill pill--muted">—</span></header>
+      <p id="alerts-text" class="alerts__text"></p>
+      <button id="alerts-btn" class="btn" type="button" hidden></button>
+    </section>
   </main>
 
   <footer class="foot">
@@ -71,5 +78,6 @@
   </footer>
   <script src="/static/session.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/alerts.js" defer></script>
 </body>
 </html>

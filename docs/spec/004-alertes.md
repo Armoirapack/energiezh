@@ -8,9 +8,9 @@
 
 Prévenir sur l'iPhone, où qu'on soit, quand il se passe quelque chose d'utile (surplus solaire) ou d'anormal (compteur muet, onduleur en panne, sauvegarde en retard), **sans harceler** : une notification par événement, jamais la nuit.
 
-## Canal : ntfy
+## Canal : ntfy (retiré en 0.7.0)
 
-> **Remplacé** par les notifications web ([spec 006](006-notifications-web.md), [ADR 0009](../adr/0009-notifications-web-push.md)) à partir de la version 0.7.0. Le moteur et les règles ci-dessous restent valables. Les critères ALR-01 et ALR-09 sont alors remplacés par WPN-04 et WPN-07.
+> **Remplacé** par les notifications web ([spec 006](006-notifications-web.md), [ADR 0009](../adr/0009-notifications-web-push.md)) dans la version 0.7.0, et retiré du code. Le moteur et les règles ci-dessous restent valables. Les critères ALR-01 et ALR-09 sont remplacés par WPN-04 et WPN-07, et la configuration ci-dessous par celle de la spec 006. Le texte qui suit décrit la version 0.4.0.
 
 [ntfy](https://ntfy.sh) est un service de notifications libre et gratuit. fluzh publie ses messages sur un **sujet** (topic) du serveur public `ntfy.sh`, et l'app ntfy de l'iPhone est abonnée à ce sujet.
 

@@ -289,24 +289,26 @@ rm -f data/fluzh.sqlite-wal data/fluzh.sqlite-shm
 docker compose start
 ```
 
-## 11. Notifications sur le téléphone (ntfy)
+## 11. Alertes sur le téléphone (notifications web)
 
-Règles et réglages : [spec 004](spec/004-alertes.md).
+Règles et réglages : [spec 004](spec/004-alertes.md) ; canal d'envoi : [spec 006](spec/006-notifications-web.md). Les alertes sont **désactivées par défaut** : chaque personne qui le souhaite les active sur ses propres appareils.
 
-1. **Choisir un nom de sujet** long et aléatoire. C'est lui qui protège les messages : quiconque le connaît peut les lire.
+1. **Créer les clés** des notifications, une seule fois :
    ```sh
-   python3 -c "import secrets, string; a = string.ascii_letters + string.digits; print('fluzh-' + ''.join(secrets.choice(a) for _ in range(20)))"
+   docker exec fluzh fluzh push-keys
    ```
-2. **Sur l'iPhone** : installer l'app **ntfy**, puis **+** → coller le nom du sujet (serveur `ntfy.sh` par défaut) → **Subscribe**. Accepter les notifications.
-3. **Sur le Pi**, ajouter dans `~/fluzh/fluzh.yaml` :
+   Elles sont rangées dans `~/fluzh/data/vapid/` (droits 600). Ne pas les supprimer : de nouvelles clés obligeraient chaque appareil à réactiver les alertes.
+2. **Sur le Pi**, ajouter dans `~/fluzh/fluzh.yaml` :
    ```yaml
    notifications:
-     ntfy:
-       topic: fluzh-XXXXXXXXXXXXXXXXXXXX
+     webpush:
+       contact: mailto:<adresse de l'administrateur>
      click_url: https://fluzh.fr
    ```
-   puis `cd ~/fluzh && docker compose restart`. La notification « fluzh … a démarré » arrive dans la minute.
-4. **Essai à tout moment** : `docker exec fluzh fluzh notify-test`.
+   Puis `cd ~/fluzh && docker compose restart`.
+3. **Sur chaque iPhone** (iOS 16.4 ou plus récent) : ouvrir Fluzh **depuis son icône de l'écran d'accueil** (pas dans Safari), descendre jusqu'à « Alertes sur cet appareil », toucher **Activer les alertes**, puis **Autoriser**. Une notification « Alertes activées » arrive aussitôt.
+4. **Essai à tout moment** : `docker exec fluzh fluzh notify-test` envoie un essai à tous les appareils abonnés.
+5. **Arrêter** sur un appareil : bouton **Désactiver les alertes**. Pour tout couper d'un coup, supprimer la section `webpush` et redémarrer.
 
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 

@@ -32,6 +32,14 @@ class WebConfig(_Strict):
     port: int = Field(default=8000, ge=1, le=65535)
 
 
+def _normalized_emails(value: tuple[str, ...]) -> tuple[str, ...]:
+    emails = tuple(e.strip().lower() for e in value)
+    bad = [e for e in emails if "@" not in e or e.startswith("@") or e.endswith("@")]
+    if bad:
+        raise ValueError(f"adresses invalides : {', '.join(bad)}")
+    return emails
+
+
 class AuthConfig(_Strict):
     """Contrôle d'accès (spec 005). ``none`` : développement uniquement (FAM-04)."""
 
@@ -42,14 +50,7 @@ class AuthConfig(_Strict):
     audience: str | None = Field(default=None, min_length=16)  # étiquette AUD de l'application
     allowed_emails: tuple[str, ...] = ()  # mêmes adresses que la règle Access (FAM-02)
 
-    @field_validator("allowed_emails")
-    @classmethod
-    def _normalized(cls, value: tuple[str, ...]) -> tuple[str, ...]:
-        emails = tuple(e.strip().lower() for e in value)
-        bad = [e for e in emails if "@" not in e or e.startswith("@") or e.endswith("@")]
-        if bad:
-            raise ValueError(f"adresses invalides : {', '.join(bad)}")
-        return emails
+    _emails = field_validator("allowed_emails")(_normalized_emails)
 
     @model_validator(mode="after")
     def _complete_when_enabled(self) -> "AuthConfig":
@@ -97,10 +98,10 @@ class StorageConfig(_Strict):
     backup_keep: int = Field(default=2, ge=1)
 
 
-class NtfyConfig(_Strict):
-    server: str = "https://ntfy.sh"
-    topic: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")  # secret : seulement sur le Pi
-    token: str | None = None
+class WebPushConfig(_Strict):
+    """Notifications web (spec 006). Chacun les active lui-même sur ses appareils (WPN-11)."""
+
+    contact: str = Field(pattern=r"^(mailto:[^@\s]+@[^@\s]+|https://\S+)$")  # exigé (VAPID)
 
 
 def _clock_time(value: object) -> object:
@@ -112,8 +113,8 @@ def _clock_time(value: object) -> object:
 
 
 class NotificationsConfig(_Strict):
-    ntfy: NtfyConfig | None = None  # sans ntfy : aucune notification
-    click_url: str | None = None  # page ouverte en touchant la notification
+    webpush: WebPushConfig | None = None  # sans cette section : aucune notification
+    click_url: str = "/"  # page ouverte en touchant la notification (WPN-08)
     quiet_start: time = time(22)
     quiet_end: time = time(7)
     startup: bool = True
