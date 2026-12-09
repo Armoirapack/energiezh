@@ -4,6 +4,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.7.0] - 2026-12-09
+
 ### Ajouté
 - **Alertes sur le téléphone par notifications web (spec 006, ADR 0009)**, sans application à installer : bouton « Activer les alertes » dans Fluzh ouvert depuis l'écran d'accueil. Le contenu est chiffré de bout en bout (RFC 8291) et les clés VAPID restent sur le Pi.
 - Les alertes sont **désactivées par défaut** : chacun les active lui-même, appareil par appareil.
@@ -119,7 +121,8 @@ Première version : affichage en temps réel du Linky et de l'onduleur Deye, en 
 - Workflow de release : image multi-architecture publiée sur GHCR et release GitHub.
 - Specs 000 (vision) et 001 (temps réel Linky + Deye), ADR 0001 à 0004.
 
-[Non publié]: https://github.com/Armoirapack/fluzh/compare/v0.6.0...HEAD
+[Non publié]: https://github.com/Armoirapack/fluzh/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Armoirapack/fluzh/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Armoirapack/fluzh/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Armoirapack/fluzh/compare/v0.4.0...v0.5.0
 [0.1.1]: https://github.com/Armoirapack/fluzh/compare/v0.1.0...v0.1.1
