@@ -2,6 +2,7 @@
 
 import json
 import stat
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +31,9 @@ async def test_enregistre_les_cles_en_600_puis_les_relit(tmp_path: Path) -> None
     f = tmp_path / "velux" / "pairing.json"
     await pair(f, "123-45-678", do_pair=fake_pair)
     assert json.loads(f.read_text()) == {"velux": KEYS}
-    assert stat.S_IMODE(f.stat().st_mode) == 0o600
-    assert stat.S_IMODE(f.parent.stat().st_mode) == 0o700
+    if sys.platform != "win32":  # Windows n'a pas les droits POSIX
+        assert stat.S_IMODE(f.stat().st_mode) == 0o600
+        assert stat.S_IMODE(f.parent.stat().st_mode) == 0o700
 
 
 @pytest.mark.spec("VLX-08")
