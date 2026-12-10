@@ -455,3 +455,21 @@ def test_le_conseil_lit_la_production_de_l_onduleur() -> None:
     env.bus.publish(Measurement(now, "deye", m.ENERGY_TODAY, 5.0, Unit.KILOWATT_HOUR))
     env.bus.publish(Measurement(now, "linky", m.POWER_AC, 9999.0, Unit.WATT))
     assert env.advisor.panels.average(now) == 1300.0
+
+
+@pytest.mark.spec("PRD-10")
+def test_le_plein_soleil_se_juge_sur_le_panneau_le_plus_productif() -> None:
+    env = Env(datetime(2026, 7, 8, 9, 0, tzinfo=TZ).astimezone(UTC))
+    env.advisor._production = "deye"
+    now = env.clock()
+    # Ombre de l'arbre sur les panneaux 1 et 2 ; 3 et 4 en plein soleil (400 W chacun).
+    for n, (volts, amps) in enumerate([(30.0, 1.0), (30.0, 2.0), (40.0, 10.0), (40.0, 9.5)], 1):
+        env.bus.publish(Measurement(now, "deye", m.pv_voltage(n), volts, Unit.VOLT))
+        env.bus.publish(Measurement(now, "deye", m.pv_current(n), amps, Unit.AMPERE))
+    # La production totale (ombre comprise) ne remplace pas la mesure par panneau.
+    env.bus.publish(Measurement(now, "deye", m.POWER_AC, 850.0, Unit.WATT))
+    assert env.advisor.panels.average(now) == 1600.0
+    # Sans mesure par panneau récente, retour à la production totale.
+    later = now + timedelta(minutes=30)
+    env.bus.publish(Measurement(later, "deye", m.POWER_AC, 700.0, Unit.WATT))
+    assert env.advisor.panels.average(later) == 700.0

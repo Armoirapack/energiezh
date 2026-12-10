@@ -16,6 +16,13 @@ const SERIES = [
   { key: "export", label: "Injection", stat: "export_kwh", source: "linky", metric: "power_export", unit: "VA" },
 ];
 
+// Mode euros (spec 010, EUR-06) : achat au prix du jour, économie grâce aux panneaux.
+const MONEY_SERIES = [
+  { key: "import", label: "Achat", stat: "cost_eur" },
+  { key: "production", label: "Économie", stat: "savings_eur" },
+];
+const UNIT_KEY = "fluzh.historique.unite";
+
 // ---- formats ----------------------------------------------------------------
 const nf = (max, min = 0) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: max, minimumFractionDigits: min });
 const fmtInt = (v) => nf(0).format(v);
@@ -25,6 +32,18 @@ function fmtKwh(v) {
   const digits = Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0;
   return nf(digits, digits).format(v);
 }
+const EUR = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const fmtEur = (v) => (v == null ? "—" : EUR.format(v));
+// Économie : exacte, ou fourchette tant que l'injection n'est pas mesurée (EUR-04).
+const savingsLow = (b) => b.savings_eur ?? b.savings_min_eur;
+const savingsHigh = (b) => b.savings_eur ?? b.savings_max_eur;
+function fmtSavings(b) {
+  if (b.savings_eur != null) return fmtEur(b.savings_eur);
+  if (b.savings_min_eur == null) return "—";
+  if (b.savings_max_eur == null || Math.abs(b.savings_max_eur - b.savings_min_eur) < 0.005) return fmtEur(b.savings_min_eur);
+  return `${fmtEur(b.savings_min_eur)} à ${fmtEur(b.savings_max_eur)}`;
+}
+const euros = () => state.unit === "eur";
 const fmtPct = (v) => (v == null ? "—" : nf(0).format(v * 100));
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const dateFmt = (opts) => new Intl.DateTimeFormat("fr-FR", opts);
@@ -66,7 +85,7 @@ function periodLabel(view, d) {
 }
 
 // ---- état et adresse (PAG-02) -----------------------------------------------
-const state = { view: "jour", date: today() };
+const state = { view: "jour", date: today(), unit: localStorage.getItem(UNIT_KEY) === "eur" ? "eur" : "kwh" };
 
 function readUrl() {
   const p = new URLSearchParams(location.search);
@@ -143,8 +162,11 @@ async function load() {
 // ---- en-tête : vue, période ------------------------------------------------
 function renderControls() {
   const { view, date } = state;
-  for (const b of document.querySelectorAll(".seg button")) {
+  for (const b of document.querySelectorAll(".seg button[data-view]")) {
     b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  }
+  for (const b of document.querySelectorAll(".seg button[data-unit]")) {
+    b.setAttribute("aria-pressed", String(b.dataset.unit === state.unit));
   }
   $("period-label").textContent = periodLabel(view, date);
   $("next").disabled = shift(view, date, 1) > today();
@@ -160,10 +182,27 @@ function key(seriesKey, line = false) {
   return k;
 }
 
+function moneyTiles(b) {
+  const range = b.savings_eur == null && b.savings_min_eur != null;
+  return [
+    { label: "Électricité achetée", series: "import", value: fmtEur(b.cost_eur), unit: "" },
+    {
+      label: "Économie grâce aux panneaux",
+      series: "production",
+      value: fmtSavings(b),
+      unit: "",
+      note: range ? "Estimation : l'injection n'est pas encore mesurée" : "",
+    },
+    { label: "Production", value: fmtKwh(b.production_kwh), unit: "kWh" },
+    { label: "Soutirage", value: fmtKwh(b.import_kwh), unit: "kWh" },
+  ];
+}
+
 function renderKpis(b) {
   const noData = b.import_kwh == null && b.production_kwh == null && b.export_kwh == null;
   const exportMissing = b.export_kwh == null && b.import_kwh != null;
-  const tiles = [
+  const money = euros() && b.priced;
+  const tiles = money ? moneyTiles(b) : [
     { label: "Production", series: "production", value: fmtKwh(b.production_kwh), unit: "kWh" },
     { label: "Soutirage", series: "import", value: fmtKwh(b.import_kwh), unit: "kWh" },
     {
@@ -195,7 +234,7 @@ function renderKpis(b) {
     const p = document.createElement("p");
     p.className = "kpi__value";
     p.append(t.value);
-    if (t.value !== "—") {
+    if (t.value !== "—" && t.unit) {
       const small = document.createElement("small");
       small.textContent = ` ${t.unit}`;
       p.append(small);
@@ -215,6 +254,10 @@ function renderKpis(b) {
   if (!noData && Date.parse(b.start) <= now && now < Date.parse(b.end)) {
     notes.push("Période en cours : chiffres à cet instant.");
   }
+  if (euros() && !b.priced && !noData) {
+    notes.push("Pas de tarif pour toute cette période : affichage en kWh (tarifs dans la page Réglages).");
+  }
+  if (euros() && state.view === "jour") notes.push("Les courbes restent en puissance.");
   $("notice").textContent = notes.join(" ");
 }
 
@@ -437,16 +480,27 @@ function barPath(x, base, w, h) {
 
 function renderColumns(chart, width, balances) {
   const monthly = state.view === "annee";
-  const series = SERIES.filter((s) => balances.some((b) => b[s.stat] != null));
-  const exportMissing = !series.some((s) => s.key === "export") && series.length > 0;
-  $("chart-title").textContent = monthly ? "Énergie par mois" : "Énergie par jour";
-  $("chart-sub").textContent = `En kWh${exportMissing ? " · injection non transmise par le Linky" : ""}`;
+  const money = euros() && balances.some((b) => b.priced);
+  const valueOf = (b, s) => (money ? (b.priced ? (s.stat === "savings_eur" ? savingsHigh(b) : b[s.stat]) : null) : b[s.stat]);
+  const fmtValue = (b, s) => (money ? (b.priced ? (s.stat === "savings_eur" ? fmtSavings(b) : fmtEur(b[s.stat])) : "sans tarif") : fmtKwh(b[s.stat]));
+  const unitOf = money ? "" : "kWh";
+  const series = (money ? MONEY_SERIES : SERIES).filter((s) => balances.some((b) => valueOf(b, s) != null));
+  const exportMissing = !money && !series.some((s) => s.key === "export") && series.length > 0;
+  const ranged = money && balances.some((b) => b.priced && b.savings_eur == null && b.savings_min_eur != null);
+  const unpriced = money && balances.some((b) => !b.priced && parseIso(b.period) <= today() && b.import_kwh != null);
+  const what = money ? "Euros" : "Énergie";
+  $("chart-title").textContent = monthly ? `${what} par mois` : `${what} par jour`;
+  $("chart-sub").textContent = money
+    ? ["En euros TTC, au prix de chaque jour",
+      ranged ? "économie estimée (partie claire : incertaine tant que l'injection n'est pas mesurée)" : "",
+      unpriced ? "jours sans tarif : voir le tableau, en kWh" : ""].filter(Boolean).join(" · ")
+    : `En kWh${exportMissing ? " · injection non transmise par le Linky" : ""}`;
   legend(series, false);
 
   const height = 300;
   const margin = { top: 10, right: 8, bottom: 26, left: 46 };
-  const values = balances.flatMap((b) => series.map((s) => b[s.stat] ?? 0));
-  const yScale = niceScale(Math.max(0, ...values), 1);
+  const values = balances.flatMap((b) => series.map((s) => valueOf(b, s) ?? 0));
+  const yScale = niceScale(Math.max(0, ...values), money ? 0.5 : 1);
   // Colonnes trop fines (téléphone) : largeur minimale et défilement horizontal,
   // l'échelle restant visible à gauche.
   const minBand = 8 + 5 * Math.max(series.length, 1);
@@ -467,7 +521,7 @@ function renderColumns(chart, width, balances) {
     axis.style.width = `${margin.left}px`;
     chart.append(axis);
   }
-  svg.setAttribute("aria-label", `${monthly ? "Énergie par mois" : "Énergie par jour"}, ${periodLabel(state.view, state.date)}`);
+  svg.setAttribute("aria-label", `${what} par ${monthly ? "mois" : "jour"}, ${periodLabel(state.view, state.date)}`);
   const base = margin.top + plotH;
   const n = balances.length;
   const band = plotW / n;
@@ -498,10 +552,18 @@ function renderColumns(chart, width, balances) {
   balances.forEach((b, i) => {
     const x0 = margin.left + band * i + (band - groupW) / 2;
     series.forEach((s, j) => {
-      const v = b[s.stat];
+      const v = valueOf(b, s);
       if (v == null || v <= 0) return;
       const h = Math.max(1, base - y(v));
-      svgEl("path", { class: `bar s-${s.key}`, d: barPath(x0 + j * (barW + gap), base, barW, h), "pointer-events": "none" }, svg);
+      const bx = x0 + j * (barW + gap);
+      const low = money && s.stat === "savings_eur" ? savingsLow(b) : v;
+      if (low != null && low < v - 1e-9) {
+        // Fourchette : partie sûre pleine, partie incertaine claire (EUR-04).
+        svgEl("path", { class: `bar bar--range s-${s.key}`, d: barPath(bx, base, barW, h), "pointer-events": "none" }, svg);
+        if (low > 0) svgEl("rect", { class: `bar s-${s.key}`, x: bx, y: y(low), width: barW, height: Math.max(1, base - y(low)), "pointer-events": "none" }, svg);
+        return;
+      }
+      svgEl("path", { class: `bar s-${s.key}`, d: barPath(bx, base, barW, h), "pointer-events": "none" }, svg);
     });
   });
 
@@ -520,7 +582,7 @@ function renderColumns(chart, width, balances) {
     (i) => {
       bands.forEach((r, j) => r.classList.toggle("hover", j === i));
       const b = balances[i];
-      const rows = series.map((s) => [s, fmtKwh(b[s.stat]), "kWh"]);
+      const rows = series.map((s) => [s, fmtValue(b, s), unitOf]);
       const status = future(i) ? " (à venir)" : b.partial ? " (incomplet)" : "";
       const x = margin.left + band * (i + 0.5) - (scroller?.scrollLeft ?? 0);
       showTooltip(x, title(i) + status, rows, future(i) ? "" : "Cliquer pour le détail");
@@ -538,6 +600,19 @@ function renderColumns(chart, width, balances) {
     chart.append(svg);
   }
 
+  if (money) {
+    renderTable(
+      [monthly ? "Mois" : "Jour", "Achat (€)", "Économie (€)", "Production (kWh)", "Soutirage (kWh)"],
+      balances.map((b, i) => [
+        title(i),
+        b.priced ? fmtEur(b.cost_eur) : "sans tarif",
+        b.priced ? fmtSavings(b) : "sans tarif",
+        fmtKwh(b.production_kwh),
+        fmtKwh(b.import_kwh),
+      ]),
+    );
+    return;
+  }
   renderTable(
     [monthly ? "Mois" : "Jour", ...series.map((s) => `${s.label} (kWh)`), "Maison (kWh)", "Autoproduction (%)"],
     balances.map((b, i) => [
@@ -587,7 +662,16 @@ function renderChart() {
 }
 
 // ---- démarrage --------------------------------------------------------------
-for (const b of document.querySelectorAll(".seg button")) {
+for (const b of document.querySelectorAll(".seg button[data-unit]")) {
+  b.addEventListener("click", () => {
+    if (b.dataset.unit === state.unit) return;
+    state.unit = b.dataset.unit;
+    localStorage.setItem(UNIT_KEY, state.unit);
+    renderControls();
+    if (current) { renderKpis(current.summary); renderChart(); }
+  });
+}
+for (const b of document.querySelectorAll(".seg button[data-view]")) {
   b.addEventListener("click", () => {
     // Changer de vue garde la période en cours de lecture (ex. jour → son mois).
     if (b.dataset.view !== state.view) go(b.dataset.view, state.date);

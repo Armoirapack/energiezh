@@ -78,3 +78,26 @@ class SensorReadings:
         if r is None or now - r.ts > max_age:
             return None
         return r.value
+
+
+@dataclass(frozen=True, slots=True)
+class IrradianceHour:
+    """Une heure de prévision, de ``start`` (UTC) à ``start + 1 h`` (spec 010)."""
+
+    start: datetime
+    tilted_w_m2: float  # rayonnement reçu par le plan des panneaux
+    temperature: float  # °C, air
+
+
+@dataclass(frozen=True, slots=True)
+class Irradiance:
+    fetched: datetime
+    hours: tuple[IrradianceHour, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HourForecast:
+    """Production prévue (W, moyenne) de ``start`` (UTC) à ``start + 1 h``."""
+
+    start: datetime
+    watts: float

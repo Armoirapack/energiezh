@@ -362,6 +362,17 @@ Spec : [009](spec/009-volets-mode-conseil.md). Fluzh note, pour chaque volet, ce
 
 Fluzh envoie à Open-Meteo les coordonnées arrondies à 0,01° (environ 1 km), toutes les 15 minutes, et interroge data.education.gouv.fr une fois par semaine ; rien d'autre ne sort. Pendant une à deux semaines, on compare le journal à ce qu'on aurait voulu, et on ajuste les réglages (CSL-15).
 
+## 15. Prévisions de production et euros
+
+Spec : [010](spec/010-previsions-production-et-euros.md). Rien à installer : il suffit des coordonnées de la maison (section `location`, voir § 14).
+
+1. Page « Réglages », groupe « Panneaux » : vérifier la puissance crête (2 kWc), l'inclinaison (45°), l'orientation (136°) et la puissance maximale de l'onduleur (2 000 W).
+2. Groupe « Tarifs » : « Ajouter un tarif », saisir la date de début et le prix du kWh TTC de l'offre en cours (libellé facultatif), puis « Enregistrer les tarifs ». À chaque changement de fournisseur, d'offre ou de taxes, ajouter une ligne : les bilans passés gardent leur prix.
+3. Page « Prévisions » : les 4 jours à venir apparaissent dans l'heure. La comparaison « prévu la veille / produit » commence le surlendemain (la prévision est gardée chaque soir à 20 h) ; la correction apprise démarre après 7 jours.
+4. Page « Historique » : le bouton **kWh / €** change l'unité ; le choix est retenu sur l'appareil.
+
+Fluzh envoie à Open-Meteo, une fois par heure, les coordonnées arrondies à 0,01°, l'inclinaison et l'orientation des panneaux ; rien d'autre ne sort. Les tarifs restent dans la base du Pi.
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

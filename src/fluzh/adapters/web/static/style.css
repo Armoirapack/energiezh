@@ -124,6 +124,7 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .chart .s-export { stroke: var(--series-export); fill: var(--series-export); }
 .chart path.line { fill: none; }
 .chart .bar { stroke: none; }
+.chart .bar--range { opacity: .35; }
 .chart .dot { stroke: var(--surface); stroke-width: 2; }
 .chart .crosshair { stroke: var(--muted); stroke-width: 1; shape-rendering: crispEdges; }
 .chart .band { fill: transparent; cursor: pointer; }
@@ -192,6 +193,13 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .settings__status.is-err { color: var(--red); }
 .btn--small { font-size: .8rem; padding: 4px 10px; }
 .btn[hidden] { display: none; }
+.tariffs { width: 100%; }
+.tariffs__table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.tariffs__table th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 6px 4px 0; }
+.tariffs__table td { padding: 4px 6px 4px 0; }
+.tariffs__table input[type="number"] { width: 6.5em; }
+.tariffs__table input[type="text"] { width: 100%; min-width: 8em; }
+.tariffs__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cover-setting__name { width: 100%; max-width: 22em; margin-bottom: 8px; font-weight: 600; }
 .toggle { display: inline-flex; align-items: center; gap: 4px; }
 .cover__mode { font-size: .8rem; color: var(--muted); margin-left: 6px; font-weight: 400; }
@@ -210,3 +218,22 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .journal__reason { grid-column: 2; font-size: .9rem; color: var(--muted); }
 .journal__item--main .journal__what { color: #0f766e; }
 .journal__item--info .journal__what { color: var(--red); }
+
+/* Prévisions (spec 010) */
+.forecast-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.forecast-days[hidden], main > article[hidden] { display: none; }
+.forecast-day { display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--series-production);
+  border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.forecast-day[aria-pressed="true"] { outline: 2px solid var(--series-production); outline-offset: -1px; }
+.forecast-day__name { font-size: .85rem; color: var(--muted); }
+.forecast-day__kwh { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.forecast-day__eur, .forecast-day__best { font-size: .85rem; color: var(--muted); }
+.forecast-cmp { margin: 0 0 8px; font-weight: 600; }
+.forecast-cmp:empty { display: none; }
+.forecast-notes { margin: 0 0 8px; padding-left: 1.2em; color: var(--amber); font-size: .9rem; }
+.forecast-notes:empty { display: none; }
+.chart .line--dashed { stroke-dasharray: 6 4; }
+.chart .s-house { stroke: var(--house); fill: var(--house); }
+.key--house { background: var(--house); }
+.key--dashed { background: repeating-linear-gradient(90deg, var(--series-production) 0 4px, transparent 4px 6px); }

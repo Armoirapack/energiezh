@@ -306,3 +306,16 @@ def test_alerte_meteo_avec_le_mode_conseil(tmp_path: Path) -> None:
     )
     alerts = next(s for s in runtime.services if isinstance(s, AlertService))
     assert [r.key for r in alerts._engine.rules] == ["sauvegarde", "meteo"]
+
+
+@pytest.mark.spec("PRD-09")
+def test_previsions_selon_les_coordonnees(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    config = AppConfig(storage=StorageConfig(path=tmp_path / "fluzh.sqlite"))
+    runtime, _ = build_runtime(config, settings=build_settings(config))
+    assert runtime.forecast is None
+    assert "Prévisions de production désactivées" in caplog.text
+    located = config.model_copy(update={"location": LocationConfig(latitude=48.85, longitude=2.35)})
+    runtime, history = build_runtime(located, settings=build_settings(located))
+    assert runtime.forecast is not None
+    assert runtime.forecast._history is history
+    assert "previsions" in [s.name for s in runtime.services]

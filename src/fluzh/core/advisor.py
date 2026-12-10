@@ -10,6 +10,7 @@ En 0.10.0, rien ne commande un volet (CSL-12) : ``CoverAdvisor`` n'a pas de pilo
 import asyncio
 import json
 import logging
+import re
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -232,6 +233,7 @@ class SchoolCalendarService:
 
 PV_WINDOW = timedelta(minutes=15)
 PV_MAX_AGE = timedelta(minutes=5)  # au-delà, l'onduleur est muet (nuit, panne)
+PANEL_METRIC = re.compile(r"^pv(\d+)_(voltage|current)$")
 
 
 class PanelSunshine:
@@ -241,6 +243,8 @@ class PanelSunshine:
         self._samples: deque[tuple[datetime, float]] = deque()
 
     def add(self, ts: datetime, watts: float) -> None:
+        if self._samples and self._samples[-1][0] == ts:
+            self._samples.pop()  # même relevé de l'onduleur : la dernière valeur l'emporte
         self._samples.append((ts, watts))
         while self._samples and ts - self._samples[0][0] > PV_WINDOW:
             self._samples.popleft()
@@ -296,6 +300,9 @@ class CoverAdvisor:
         self._startup_wait_s = startup_wait_s
         self._production = production_source  # onduleur (source des mesures), ou None
         self.panels = PanelSunshine()
+        # PRD-10 : tension et courant de chaque entrée du Deye (un panneau par entrée)
+        self._dc: dict[int, tuple[datetime, float, float]] = {}
+        self._per_panel_at: datetime | None = None
         self._memory: dict[str, CoverMemory] = {}
         self._last: dict[str, Decision] = {}
         self._since: dict[str, datetime] = {}
@@ -308,8 +315,8 @@ class CoverAdvisor:
 
     def on_event(self, event: Event) -> None:
         if isinstance(event, Measurement):
-            if event.source == self._production and event.metric == m.POWER_AC:
-                self.panels.add(event.ts, event.value)
+            if event.source == self._production:
+                self._on_production(event)
             return
         if not isinstance(event, CoverChanged):
             return
@@ -329,6 +336,30 @@ class CoverAdvisor:
                 event.ts, c.id, c.name, "main", action, c.target, "volet bougé à la main", True
             )
         )
+
+    def _on_production(self, event: Measurement) -> None:
+        """PRD-10 : le panneau le plus productif, multiplié par le nombre de panneaux ;
+        sans mesure par panneau, la production totale (CSL-16)."""
+        metric = event.metric
+        if metric == m.POWER_AC:
+            fresh = self._per_panel_at is not None and event.ts - self._per_panel_at < PV_MAX_AGE
+            if not fresh:
+                self.panels.add(event.ts, event.value)
+            return
+        match = PANEL_METRIC.match(metric)
+        if match is None:
+            return
+        n, kind = int(match[1]), match[2]
+        _, volts, amps = self._dc.get(n, (event.ts, 0.0, 0.0))
+        if kind == "voltage":
+            volts = event.value
+        else:
+            amps = event.value
+        self._dc[n] = (event.ts, volts, amps)
+        recent = [v * a for ts, v, a in self._dc.values() if event.ts - ts < PV_MAX_AGE]
+        if recent:
+            self._per_panel_at = event.ts
+            self.panels.add(event.ts, max(recent) * len(self._dc))
 
     # -- évaluation --------------------------------------------------------------------
 

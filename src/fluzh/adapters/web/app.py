@@ -39,11 +39,13 @@ from fluzh.adapters.web.auth import (
 from fluzh.core.advisor import Advice
 from fluzh.core.config import AppConfig
 from fluzh.core.covers import CoverService, UnknownCoverError
+from fluzh.core.forecast import ProductionForecastService, panel_curves
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveSnapshot
 from fluzh.core.runtime import Runtime
 from fluzh.core.settings import CoverSettings, SettingDef, SettingsError, SettingsService
 from fluzh.core.stats import EnergyBalance, Period
+from fluzh.core.tariffs import Money, Tariffs
 from fluzh.domain.clock import Clock, utcnow
 from fluzh.domain.cover import CoverState
 from fluzh.domain.notification import Notification, Priority
@@ -297,13 +299,25 @@ class BalanceOut(BaseModel):
     self_consumption_rate: float | None
     self_sufficiency_rate: float | None
     partial: bool
+    # Euros (EUR-03, EUR-04) : ``priced`` faux si une partie de la période n'a pas de tarif
+    priced: bool = False
+    cost_eur: float | None = None
+    savings_eur: float | None = None  # exacte, si l'injection est mesurée
+    savings_min_eur: float | None = None  # sinon fourchette
+    savings_max_eur: float | None = None
 
     @classmethod
-    def from_balance(cls, b: EnergyBalance) -> "BalanceOut":
+    def from_balance(cls, b: EnergyBalance, money: Money | None = None) -> "BalanceOut":
         def r(x: float | None, n: int = 3) -> float | None:
             return None if x is None else round(x, n)
 
+        euros = (money or Money()).rounded()
         return cls(
+            priced=euros.priced,
+            cost_eur=euros.cost,
+            savings_eur=euros.savings,
+            savings_min_eur=euros.savings_min,
+            savings_max_eur=euros.savings_max,
             period=b.label.isoformat(),
             start=b.start,
             end=b.end,
@@ -323,6 +337,60 @@ class PointOut(BaseModel):
     avg: float
     min: float
     max: float
+
+
+class ForecastHourOut(BaseModel):
+    start: datetime
+    watts: float
+
+
+class ForecastDayOut(BaseModel):
+    day: date
+    kwh: float
+    euros: float | None  # au tarif du jour, ``null`` sans tarif
+    best_start: datetime | None  # meilleur créneau de 3 heures
+    best_kwh: float
+
+
+class ProductionForecastOut(BaseModel):
+    """Prévision de production (PRD-08) ; ``enabled`` faux sans coordonnées (PRD-09)."""
+
+    enabled: bool
+    message: str | None = None
+    fetched: datetime | None = None
+    days: list[ForecastDayOut] = []
+    hours: list[ForecastHourOut] = []
+    mean_error_pct: float | None = None  # écart moyen absolu sur 30 jours (PRD-06)
+
+
+class ComparisonHourOut(BaseModel):
+    start: datetime
+    forecast_w: float
+    actual_w: float | None
+
+
+class ComparisonOut(BaseModel):
+    day: date
+    forecast_kwh: float | None
+    actual_kwh: float | None
+    error_pct: float | None
+    hours: list[ComparisonHourOut]
+    notes: list[str]
+
+
+class PanelPointOut(BaseModel):
+    ts: datetime
+    watts: float
+
+
+class PanelCurveOut(BaseModel):
+    panel: int
+    points: list[PanelPointOut]
+
+
+FORECAST_OFF = (
+    "Prévisions désactivées : coordonnées de la maison absentes (section location de fluzh.yaml)."
+)
 
 
 def create_app(
@@ -631,7 +699,80 @@ def create_app(
             raise HTTPException(422, "end doit être postérieur ou égal à start")
         if period is Period.DAY and (end - start).days >= MAX_DAYS:
             raise HTTPException(422, f"{MAX_DAYS} jours au plus par requête")
-        return [BalanceOut.from_balance(b) for b in service.balances(period, start, end)]
+        balances = service.balances(period, start, end)
+        tariffs = current_tariffs()
+        if not tariffs.items:
+            return [BalanceOut.from_balance(b) for b in balances]
+        money = service.money(period, start, end, tariffs)
+        return [BalanceOut.from_balance(b, e) for b, e in zip(balances, money, strict=True)]
+
+    def current_tariffs() -> Tariffs:
+        if settings is None:
+            return Tariffs()
+        return Tariffs.from_value(settings.get("tarifs.liste"))
+
+    def require_forecast() -> ProductionForecastService:
+        if runtime.forecast is None:
+            raise HTTPException(503, FORECAST_OFF)
+        return runtime.forecast
+
+    @app.get("/api/forecast/production", response_model=ProductionForecastOut, tags=["prévisions"])
+    def api_forecast_production() -> ProductionForecastOut:
+        """Production prévue de J à J+3, heure par heure et par jour (PRD-08)."""
+        forecast = runtime.forecast
+        if forecast is None:
+            return ProductionForecastOut(enabled=False, message=FORECAST_OFF)
+        irr = forecast.irradiance
+        days = forecast.days()
+        return ProductionForecastOut(
+            enabled=True,
+            message=None if irr else "Météo pas encore reçue : nouvel essai dans une heure.",
+            fetched=irr.fetched if irr else None,
+            days=[
+                ForecastDayOut(
+                    day=d.day,
+                    kwh=d.kwh,
+                    euros=forecast.value(d),
+                    best_start=d.best_start,
+                    best_kwh=d.best_kwh,
+                )
+                for d in days
+            ],
+            hours=[ForecastHourOut(start=h.start, watts=h.watts) for d in days for h in d.hours],
+            mean_error_pct=forecast.mean_error(),
+        )
+
+    @app.get("/api/forecast/comparison", response_model=ComparisonOut, tags=["prévisions"])
+    def api_forecast_comparison(
+        day: Annotated[date | None, Query(alias="date")] = None,
+    ) -> ComparisonOut:
+        """Prévision de la veille et production réelle d'un jour passé (PRD-06)."""
+        forecast = require_forecast()
+        local_day = day or clock().astimezone(config.tz).date() - timedelta(days=1)
+        c = forecast.comparison(local_day)
+        return ComparisonOut(
+            day=c.day,
+            forecast_kwh=c.forecast_kwh,
+            actual_kwh=c.actual_kwh,
+            error_pct=c.error_pct,
+            hours=[
+                ComparisonHourOut(start=h.start, forecast_w=h.forecast_w, actual_w=h.actual_w)
+                for h in c.hours
+            ],
+            notes=c.notes,
+        )
+
+    @app.get("/api/forecast/panels", response_model=list[PanelCurveOut], tags=["prévisions"])
+    def api_forecast_panels(
+        day: Annotated[date | None, Query(alias="date")] = None,
+    ) -> list[PanelCurveOut]:
+        """Production de chaque panneau sur la journée, pour voir les ombres (PRD-11)."""
+        service = require_history()
+        local_day = day or clock().astimezone(config.tz).date()
+        return [
+            PanelCurveOut(panel=c.panel, points=[PanelPointOut(ts=t, watts=w) for t, w in c.points])
+            for c in panel_curves(service, local_day)
+        ]
 
     @app.get("/api/history", response_model=list[PointOut], tags=["historique"])
     def api_history(
@@ -669,6 +810,11 @@ def create_app(
     def journal_page() -> FileResponse:
         """Journal des volets (CSL-13)."""
         return FileResponse(STATIC_DIR / "journal.html")
+
+    @app.get("/previsions", include_in_schema=False)
+    def forecast_page() -> FileResponse:
+        """Page des prévisions de production (PRD-08)."""
+        return FileResponse(STATIC_DIR / "previsions.html")
 
     @app.get("/historique", include_in_schema=False)
     def history_page() -> FileResponse:

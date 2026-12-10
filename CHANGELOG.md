@@ -4,6 +4,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.12.0] - 2026-12-10
+
+### Ajouté
+- **Prévision de la production solaire (spec 010)** : rayonnement sur le plan des panneaux et température relus chaque heure auprès d'Open-Meteo (gardés dans la base), modèle physique simple plafonné à la puissance de l'onduleur, corrigé chaque jour heure par heure par la production réelle des 30 derniers jours (ombre de l'arbre le matin en été comprise).
+- Page **« Prévisions »** (`/previsions`) : les 4 jours à venir (kWh, euros, meilleur créneau de 3 heures), la courbe heure par heure du jour choisi, la comparaison entre la prévision de la veille et la production réelle, l'écart moyen sur 30 jours, et la production de chaque panneau pour voir passer les ombres. Note « panneaux couverts ou onduleur arrêté ? » quand la production reste nulle malgré le soleil prévu.
+- La prévision du lendemain est gardée chaque soir à 20 h (2 ans) pour la comparaison.
+- **Bilans en euros** : tarifs datés (date de début, prix du kWh TTC, libellé) dans la page « Réglages », une ligne par changement de fournisseur ou d'offre ; chaque kWh est compté au prix de son jour. Coût de l'électricité achetée et économie grâce aux panneaux, en fourchette tant que l'injection n'est pas mesurée.
+- Page « Historique » : bouton **kWh / €** pour tous les bilans et graphiques, retenu sur l'appareil.
+- Réglages des panneaux : puissance crête, inclinaison, orientation, puissance maximale de l'onduleur.
+- API : `GET /api/forecast/production`, `GET /api/forecast/comparison?date=`, `GET /api/forecast/panels?date=` ; `/api/stats` donne aussi les montants en euros.
+
+### Modifié
+- Mode conseil des volets : le plein soleil se juge sur le panneau le plus productif (multiplié par le nombre de panneaux) ; un panneau à l'ombre ne fait plus croire à un ciel couvert.
+
 ### Corrigé
 - Journal : « Notification envoyée » n'apparaît plus quand aucun appareil n'est abonné ; le message indique le nombre d'appareils atteints.
 

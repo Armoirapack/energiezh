@@ -46,6 +46,11 @@ class FakeStore:
         self.purged.append(ts)
         return 3
 
+    def energy_while_positive(
+        self, source: str, metric: str, cs: str, cm: str, start: datetime, end: datetime
+    ) -> float | None:
+        return None
+
 
 def at(seconds: float) -> datetime:
     return T0 + timedelta(seconds=seconds)

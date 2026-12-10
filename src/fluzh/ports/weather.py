@@ -3,7 +3,7 @@
 from typing import Protocol
 
 from fluzh.domain.school import Holiday
-from fluzh.domain.weather import Forecast, SensorReadings
+from fluzh.domain.weather import Forecast, Irradiance, SensorReadings
 
 
 class WeatherUnavailableError(Exception):
@@ -22,3 +22,11 @@ class Sensors(Protocol):
 
 class SchoolCalendarProvider(Protocol):
     async def fetch(self) -> list[Holiday]: ...
+
+
+class IrradianceProvider(Protocol):
+    """Rayonnement prévu sur le plan des panneaux (spec 010, PRD-02)."""
+
+    async def fetch(
+        self, latitude: float, longitude: float, tilt: int, azimuth: int
+    ) -> Irradiance: ...
