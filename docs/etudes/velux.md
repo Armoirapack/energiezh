@@ -226,7 +226,7 @@ Prérequis : historique (0.2) et moteur de règles (0.4), déjà livrés. La mé
 |---|---|---|
 | **V1 — Test de connexion** ✅ | Retirer le hub de l'app Maison ; appairer fluzh ; lister les volets ; lire positions, batterie, capteurs ; bouger **un** volet ; répondre aux questions du §7 | **Fait le 2026-12-09** : faisabilité confirmée, 7 volets sur 8 bougés et identifiés (le 8e déduit) |
 | **V2 — Pilotage manuel** | Port `Cover`, adaptateur HomeKit, simulateur, section « Volets » de la page (tous les volets pour tout le monde) : [spec 007](../spec/007-volets-pilotage-manuel.md) | Pilotage manuel local et à distance |
-| **V3 — Mode conseil** | Page **« Réglages »** (EX-11 : volets et alertes), position du soleil, météo (avec la source « capteur » prévue : EX-13), calendrier (week-ends, jours fériés, vacances zone B), profils et interrupteurs Programme et Climat, règles P1 à P3, C1 à C4, T1 à T4, journal des décisions | Décisions observées sans risque, réglages ajustés depuis Fluzh |
+| **V3 — Réglages puis mode conseil** ([spec 008](../spec/008-reglages.md), 0.9.0 ; [spec 009](../spec/009-volets-mode-conseil.md), 0.10.0) | Page **« Réglages »** (EX-11 : volets et alertes), position du soleil, météo (avec la source « capteur » prévue : EX-13), calendrier (week-ends, jours fériés, vacances zone B), profils et interrupteurs Programme et Climat, règles P1 à P3, C1 à C4, T1 à T4, journal des décisions | Décisions observées sans risque, réglages ajustés depuis Fluzh |
 | **V4 — Mode actif** | Activation, réglages issus de V3 | Automatismes en service |
 
 Chaque étape aura sa spec (`docs/spec/`) avec des critères d'acceptation numérotés, et ses tests, selon la méthode du projet.
