@@ -134,8 +134,9 @@ def assess_climate(
 ) -> Climate:
     """Évalue C1 à C4. Météo absente ou trop ancienne : aucune règle climat (CSL-04).
 
-    ``pv_w`` : production moyenne des panneaux sur 15 minutes (même pan que les Velux),
-    ``None`` sans mesure récente. Ensoleillement : capteur, sinon panneaux, sinon prévision.
+    ``pv_w`` : production moyenne des panneaux sur 15 minutes (au sol, orientés
+    comme les Velux), ``None`` sans mesure récente.
+    Ensoleillement : capteur, sinon panneaux, sinon prévision.
     """
     tz = place.tz
     if forecast is None:

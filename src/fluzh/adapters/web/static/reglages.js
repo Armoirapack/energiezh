@@ -39,13 +39,84 @@
     if (value === null || value === undefined) return "défaut";
     if (value === true) return "oui";
     if (value === false) return "non";
-    if (Array.isArray(value)) return value.length ? value.join(", ") : "aucun";
+    if (Array.isArray(value)) {
+      if (!value.length) return "aucun";
+      if (typeof value[0] === "object") return value.map(tariffText).join(" ; ");
+      return value.join(", ");
+    }
     return String(value);
+  }
+
+  // Tarif daté (spec 010, EUR-01) : « dès le 01/04/2026 : 0,25 €/kWh (offre) »
+  function tariffText(t) {
+    const day = new Date(`${t.start}T12:00:00`).toLocaleDateString("fr-FR");
+    const price = Number(t.price).toLocaleString("fr-FR", { maximumFractionDigits: 4 });
+    return `dès le ${day} : ${price} €/kWh${t.label ? ` (${t.label})` : ""}`;
+  }
+
+  // Liste de tarifs : une ligne par période, enregistrée d'un coup par le bouton.
+  function tariffsInput(value) {
+    const box = el("div", "tariffs");
+    const table = el("table", "tariffs__table");
+    const head = el("tr");
+    for (const t of ["Début", "Prix TTC (€/kWh)", "Fournisseur, offre", ""]) head.append(el("th", null, t));
+    const thead = el("thead");
+    thead.append(head);
+    const body = el("tbody");
+    table.append(thead, body);
+    const add = el("button", "btn btn--small", "Ajouter un tarif");
+    add.type = "button";
+    const saveBtn = el("button", "btn btn--small btn--primary", "Enregistrer les tarifs");
+    saveBtn.type = "button";
+    const actions = el("div", "tariffs__actions");
+    actions.append(add, saveBtn);
+    box.append(table, actions);
+
+    function row(t) {
+      const tr = el("tr");
+      const start = el("input");
+      start.type = "date";
+      start.required = true;
+      start.value = t.start || "";
+      start.setAttribute("aria-label", "Date de début");
+      const price = el("input");
+      price.type = "number";
+      price.inputMode = "decimal";
+      price.min = "0.0001";
+      price.max = "2";
+      price.step = "0.0001";
+      price.value = t.price ?? "";
+      price.setAttribute("aria-label", "Prix du kWh TTC en euros");
+      const label = el("input");
+      label.type = "text";
+      label.maxLength = 60;
+      label.value = t.label || "";
+      label.setAttribute("aria-label", "Fournisseur ou offre");
+      const del = el("button", "btn btn--small", "Retirer");
+      del.type = "button";
+      del.addEventListener("click", () => tr.remove());
+      for (const n of [start, price, label, del]) {
+        const td = el("td");
+        td.append(n);
+        tr.append(td);
+      }
+      tr.read = () => ({ start: start.value, price: Number(price.value), label: label.value.trim() });
+      return tr;
+    }
+    const write = (v) => body.replaceChildren(...(v || []).map(row));
+    add.addEventListener("click", () => {
+      const tr = row({ start: new Date().toLocaleDateString("sv-SE") });
+      body.append(tr);
+      tr.querySelector("input[type=number]").focus();
+    });
+    write(value);
+    return { node: box, read: () => [...body.children].map((tr) => tr.read()), write, saveBtn };
   }
 
   // ---- réglages généraux ---------------------------------------------------------
 
   function input(def, value) {
+    if (def.kind === "tariffs") return tariffsInput(value);
     if (def.kind === "bool") {
       const i = el("input");
       i.type = "checkbox";
@@ -124,7 +195,7 @@
       .filter(Boolean).join(" ");
     li.append(head, controls, el("p", "setting__help", info));
 
-    const refresh = () => { reset.hidden = same(values[def.key], def.default); };
+    const refresh = () => { reset.hidden = def.kind === "tariffs" || same(values[def.key], def.default); };
     async function save(value) {
       try {
         const out = await call("/api/settings", "PUT", { [def.key]: value });
@@ -138,7 +209,8 @@
       }
       refresh();
     }
-    field.node.addEventListener("change", () => save(field.read()));
+    if (field.saveBtn) field.saveBtn.addEventListener("click", () => save(field.read()));
+    else field.node.addEventListener("change", () => save(field.read()));
     reset.addEventListener("click", () => save(def.default));
     refresh();
     return li;

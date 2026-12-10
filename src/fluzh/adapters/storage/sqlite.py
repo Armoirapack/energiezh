@@ -132,6 +132,36 @@ class SqliteHistoryStore:
             rows = self._conn.execute(query, params).fetchall()
         return [SamplePoint(_dt(b), avg, low, high) for b, avg, low, high in rows]
 
+    def energy_while_positive(
+        self,
+        source: str,
+        metric: str,
+        condition_source: str,
+        condition_metric: str,
+        start: datetime,
+        end: datetime,
+    ) -> float | None:
+        query = """
+            SELECT COUNT(*), SUM(CASE WHEN c.min > 0 THEN d.avg ELSE 0 END)
+            FROM samples d
+            LEFT JOIN samples c
+              ON c.source = :csource AND c.metric = :cmetric AND c.ts = d.ts
+            WHERE d.source = :source AND d.metric = :metric AND d.ts >= :start AND d.ts < :end
+        """
+        params = {
+            "source": source,
+            "metric": metric,
+            "csource": condition_source,
+            "cmetric": condition_metric,
+            "start": _epoch(start),
+            "end": _epoch(end),
+        }
+        with self._lock:
+            count, watt_minutes = self._conn.execute(query, params).fetchone()
+        if not count:
+            return None
+        return float(watt_minutes or 0) / 60 / 1000
+
     def purge_samples_before(self, ts: datetime) -> int:
         with self._lock, self._conn:
             cursor = self._conn.execute("DELETE FROM samples WHERE ts < ?", (_epoch(ts),))

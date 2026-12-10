@@ -1,6 +1,6 @@
 [project]
 name = "fluzh"
-version = "0.10.0"
+version = "0.12.0"
 description = "Cerveau de gestion énergétique de la maison : Linky, production solaire, statistiques, notifications."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -11,6 +11,7 @@ from fluzh.adapters.deye.source import DeyeSource, SolarmanReader
 from fluzh.adapters.notify.webpush import VapidKeys, WebPushNotifier
 from fluzh.adapters.school.education import EducationCalendar
 from fluzh.adapters.storage.advisor_sqlite import SqliteAdvisorStore
+from fluzh.adapters.storage.forecast_sqlite import SqliteForecastStore
 from fluzh.adapters.storage.push_sqlite import SqlitePushStore
 from fluzh.adapters.storage.settings_sqlite import SqliteSettingsStore
 from fluzh.adapters.storage.sqlite import SqliteHistoryStore
@@ -19,7 +20,7 @@ from fluzh.adapters.tic.serial_source import TicSerialSource, serial_opener
 from fluzh.adapters.tic.simulator import Scenario, TicSimulatorSource
 from fluzh.adapters.velux.homekit import HomeKitCovers, aiohomekit_opener, read_pairing_file
 from fluzh.adapters.velux.simulator import SimulatedCovers
-from fluzh.adapters.weather.openmeteo import OpenMeteo
+from fluzh.adapters.weather.openmeteo import OpenMeteo, OpenMeteoIrradiance
 from fluzh.core.advisor import CoverAdvisor, SchoolCalendarService, WeatherService
 from fluzh.core.alerts import (
     AlertEngine,
@@ -36,6 +37,7 @@ from fluzh.core.backup import BackupService
 from fluzh.core.bus import EventBus
 from fluzh.core.config import AppConfig
 from fluzh.core.covers import CoverService
+from fluzh.core.forecast import ProductionForecastService
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveState
 from fluzh.core.recorder import Recorder
@@ -46,9 +48,10 @@ from fluzh.domain.clock import utcnow
 from fluzh.domain.notification import Notification, Priority
 from fluzh.ports.advisor import AdvisorStore
 from fluzh.ports.cover import CoverDriver
+from fluzh.ports.forecast import ForecastStore
 from fluzh.ports.notifier import Notifier
 from fluzh.ports.source import Source
-from fluzh.ports.weather import SchoolCalendarProvider, WeatherProvider
+from fluzh.ports.weather import IrradianceProvider, SchoolCalendarProvider, WeatherProvider
 
 log = logging.getLogger(__name__)
 
@@ -177,9 +180,12 @@ def build_runtime(
     if advisor is not None:
         bus.add_listener(advisor.on_event)
         services.extend([advisor.weather, advisor.calendar, advisor])
+    forecast = build_forecast(config, settings, history) if settings is not None else None
+    if forecast is not None:
+        services.append(forecast)
     if push is not None:
         services.append(build_alerts(config, live, push, settings, advisor))
-    runtime = Runtime(build_sources(config), live, bus, services, cover_service, advisor)
+    runtime = Runtime(build_sources(config), live, bus, services, cover_service, advisor, forecast)
     return runtime, history
 
 
@@ -218,6 +224,39 @@ def build_advisor(
         store,
         Place(loc.latitude, loc.longitude, config.tz),
         production_source=DEYE if config.deye is not None else None,
+    )
+
+
+def build_forecast(
+    config: AppConfig,
+    settings: SettingsService,
+    history: HistoryService | None,
+    *,
+    store: ForecastStore | None = None,
+    provider: IrradianceProvider | None = None,
+) -> ProductionForecastService | None:
+    """Prévisions de production (spec 010) ; ``None``, avec un message, sans coordonnées
+    (PRD-09)."""
+    if config.location is None:
+        log.warning(
+            "Prévisions de production désactivées : pas de coordonnées (section location "
+            "de fluzh.yaml)."
+        )
+        return None
+    if store is None:
+        if config.storage.enabled:
+            store = SqliteForecastStore(storage_path(config))
+        else:
+            log.warning("Prévisions non conservées : storage.enabled est à false")
+            store = SqliteForecastStore(":memory:")
+    loc = config.location
+    return ProductionForecastService(
+        provider or OpenMeteoIrradiance(),
+        store,
+        settings,
+        Place(loc.latitude, loc.longitude, config.tz),
+        history,
+        production_source=DEYE,
     )
 
 

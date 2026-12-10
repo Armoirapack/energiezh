@@ -12,7 +12,7 @@ import re
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 from typing import Any, Literal
 
 from fluzh.core.config import AppConfig
@@ -21,12 +21,14 @@ from fluzh.ports.settings import SettingChange, SettingsStore
 
 log = logging.getLogger(__name__)
 
-type Json = str | int | float | bool | list[str]
-Kind = Literal["time", "int", "float", "bool", "choice", "days"]
+type Json = str | int | float | bool | list[str] | list[dict[str, Any]]
+Kind = Literal["time", "int", "float", "bool", "choice", "days", "tariffs"]
 
 TIME_FORMAT = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 COVER_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 NAME_MAX = 40
+TARIFF_LABEL_MAX = 60
+TARIFF_PRICE_MAX = 2.0  # €/kWh : au-delà, faute de frappe
 HISTORY_KEEP = timedelta(days=730)  # REG-03 : 2 ans
 
 PROFILES = (("normal", "Normal"), ("chambre", "Chambre"))
@@ -153,8 +155,8 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             min=100,
             max=5000,
             step=50,
-            help="Moyenne sur 15 minutes. Les panneaux sont sur le même pan que les Velux : "
-            "ils mesurent le soleil réel. Sans mesure (nuit, onduleur muet), Fluzh suit "
+            help="Moyenne sur 15 minutes. Les panneaux, orientés comme les Velux, "
+            "mesurent le soleil réel. Sans mesure (nuit, onduleur muet), Fluzh suit "
             "la prévision d'ensoleillement.",
         ),
         SettingDef(
@@ -261,6 +263,61 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             max=20,
         ),
         SettingDef(
+            "panneaux.puissance_crete",
+            "Panneaux",
+            "Puissance crête des panneaux",
+            "float",
+            2.0,
+            unit="kWc",
+            min=0.1,
+            max=20,
+            step=0.1,
+            help="4 panneaux de 500 Wc : 2 kWc.",
+        ),
+        SettingDef(
+            "panneaux.inclinaison",
+            "Panneaux",
+            "Inclinaison des panneaux",
+            "int",
+            45,
+            unit="°",
+            min=0,
+            max=90,
+            help="0° : à plat ; 90° : à la verticale.",
+        ),
+        SettingDef(
+            "panneaux.orientation",
+            "Panneaux",
+            "Orientation des panneaux (azimut)",
+            "int",
+            136,
+            unit="°",
+            min=0,
+            max=359,
+            help="90° : est ; 180° : sud ; 270° : ouest. Alignés sur la maison : 136°.",
+        ),
+        SettingDef(
+            "panneaux.onduleur_max",
+            "Panneaux",
+            "Puissance maximale de l'onduleur",
+            "int",
+            2000,
+            unit="W",
+            min=100,
+            max=20000,
+            step=50,
+        ),
+        SettingDef(
+            "tarifs.liste",
+            "Tarifs",
+            "Prix du kWh TTC, par période",
+            "tariffs",
+            [],
+            help="Ajoutez une ligne à chaque changement de fournisseur, d'offre ou de taxes. "
+            "Un tarif vaut jusqu'au début du suivant ; les bilans passés gardent le prix "
+            "de leur époque. Seul le prix du kWh compte (pas l'abonnement).",
+        ),
+        SettingDef(
             "alertes.calme_debut",
             "Alertes",
             "Heures calmes : début",
@@ -325,6 +382,36 @@ def _check(d: SettingDef, value: Any) -> Json:
             if not isinstance(value, list) or any(v not in keys for v in value):
                 raise SettingsError(f"{label} : choix possibles : {', '.join(keys)}")
             return [k for k in keys if k in value]
+        case "tariffs":
+            return _check_tariffs(value)
+
+
+def _check_tariffs(value: Any) -> list[dict[str, Any]]:
+    """Tarifs datés (spec 010, EUR-01) : rendus triés par date de début."""
+    if not isinstance(value, list):
+        raise SettingsError("Tarifs : liste attendue")
+    out: list[dict[str, Any]] = []
+    for row in value:
+        if not isinstance(row, dict) or set(row) - {"start", "price", "label"}:
+            raise SettingsError("Tarifs : chaque ligne a une date de début, un prix et un libellé")
+        try:
+            start = date.fromisoformat(str(row.get("start")))
+        except ValueError as exc:
+            raise SettingsError("Tarifs : date de début au format AAAA-MM-JJ") from exc
+        price = row.get("price")
+        if isinstance(price, bool) or not isinstance(price, int | float):
+            raise SettingsError("Tarifs : prix du kWh attendu (nombre)")
+        if not 0 < price <= TARIFF_PRICE_MAX:
+            raise SettingsError(f"Tarifs : prix du kWh entre 0 et {TARIFF_PRICE_MAX:g} €")
+        label = " ".join(str(row.get("label") or "").split())
+        if len(label) > TARIFF_LABEL_MAX or any(not c.isprintable() for c in label):
+            raise SettingsError(f"Tarifs : libellé de {TARIFF_LABEL_MAX} caractères au plus")
+        out.append({"start": start.isoformat(), "price": round(float(price), 5), "label": label})
+    out.sort(key=lambda r: str(r["start"]))
+    starts = [r["start"] for r in out]
+    if len(set(starts)) != len(starts):
+        raise SettingsError("Tarifs : deux tarifs ne peuvent pas commencer le même jour")
+    return out
 
 
 def _cross_check(values: Mapping[str, Json]) -> None:

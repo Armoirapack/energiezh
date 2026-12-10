@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 
 from fluzh.adapters.http import JsonGetter, json_getter
 from fluzh.domain.clock import Clock, utcnow
-from fluzh.domain.weather import DailyWeather, Forecast, WeatherSlot
+from fluzh.domain.weather import DailyWeather, Forecast, Irradiance, IrradianceHour, WeatherSlot
 from fluzh.ports.weather import WeatherUnavailableError
 
 BASE_URL = "https://api.open-meteo.com/v1/forecast"
@@ -99,3 +99,57 @@ class OpenMeteo:
         except ValueError as exc:
             raise WeatherUnavailableError(f"réponse Open-Meteo illisible : {exc}") from exc
         return parse_forecast(data, self._clock())
+
+
+# ---- rayonnement sur le plan des panneaux (spec 010, PRD-02) ------------------------
+
+
+def irradiance_url(latitude: float, longitude: float, tilt: int, azimuth: int) -> str:
+    """``azimuth`` en degrés depuis le nord ; Open-Meteo compte depuis le sud (-90 = est)."""
+    om_azimuth = azimuth % 360 - 180
+    query = {
+        "latitude": f"{latitude:.2f}",
+        "longitude": f"{longitude:.2f}",
+        "hourly": "global_tilted_irradiance,temperature_2m",
+        "tilt": tilt,
+        "azimuth": om_azimuth,
+        "timeformat": "unixtime",
+        "forecast_days": 4,
+    }
+    return f"{BASE_URL}?{urlencode(query, safe=',')}"
+
+
+def parse_irradiance(data: Any, fetched: datetime) -> Irradiance:
+    """Une valeur horaire de rayonnement est la moyenne de l'heure qui précède."""
+    try:
+        h = data["hourly"]
+        hours = []
+        for i, t in enumerate(h["time"]):
+            g, temp = h["global_tilted_irradiance"][i], h["temperature_2m"][i]
+            if g is None or temp is None:
+                continue
+            start = datetime.fromtimestamp(t, UTC) - timedelta(hours=1)
+            hours.append(IrradianceHour(start, float(g), float(temp)))
+    except (KeyError, TypeError, ValueError, IndexError) as exc:
+        raise WeatherUnavailableError(f"réponse Open-Meteo inattendue : {exc}") from exc
+    if not hours:
+        raise WeatherUnavailableError("réponse Open-Meteo sans rayonnement")
+    return Irradiance(fetched, tuple(hours))
+
+
+class OpenMeteoIrradiance:
+    """Implémente ``IrradianceProvider``."""
+
+    def __init__(self, *, get: JsonGetter | None = None, clock: Clock = utcnow) -> None:
+        self._get = get or json_getter()
+        self._clock = clock
+
+    async def fetch(self, latitude: float, longitude: float, tilt: int, azimuth: int) -> Irradiance:
+        url = irradiance_url(round(latitude, 2), round(longitude, 2), tilt, azimuth)
+        try:
+            data = await self._get(url)
+        except OSError as exc:
+            raise WeatherUnavailableError(f"Open-Meteo injoignable : {exc}") from exc
+        except ValueError as exc:
+            raise WeatherUnavailableError(f"réponse Open-Meteo illisible : {exc}") from exc
+        return parse_irradiance(data, self._clock())

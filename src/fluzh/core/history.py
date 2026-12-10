@@ -5,6 +5,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fluzh.core.stats import EnergyBalance, Period, PeriodBounds, periods
+from fluzh.core.tariffs import Money, Tariff, Tariffs, segments
 from fluzh.domain import metrics as m
 from fluzh.domain.clock import Clock, utcnow
 from fluzh.ports.store import HistoryStore, SamplePoint
@@ -72,6 +73,43 @@ class HistoryService:
                 )
             )
         return result
+
+    def money(self, period: Period, first: date, last: date, tariffs: Tariffs) -> list[Money]:
+        """Bilans en euros (EUR-02 à EUR-04), découpés aux changements de tarif."""
+        now = self._clock()
+
+        def midnight(d: date) -> datetime:
+            return datetime.combine(d, datetime.min.time(), self.tz)
+
+        result = []
+        for bounds in periods(period, first, last, self.tz):
+            total: Money | None = None
+            for start, end, tariff in segments(bounds.start, bounds.end, tariffs, midnight):
+                part = self._money_part(PeriodBounds(bounds.label, start, end), tariff, now)
+                total = part if total is None else total + part
+            result.append((total or Money()).rounded())
+        return result
+
+    def _money_part(self, bounds: PeriodBounds, tariff: Tariff | None, now: datetime) -> Money:
+        if tariff is None or bounds.start >= now:
+            return Money()
+        price = tariff.price
+        imp = self._delta(self._linky, m.ENERGY_IMPORT_TOTAL, bounds, now).kwh
+        exp = self._delta(self._linky, m.ENERGY_EXPORT_TOTAL, bounds, now).kwh
+        prod = self._delta(self._production, m.ENERGY_TOTAL, bounds, now).kwh
+        cost = None if imp is None else imp * price
+        if prod is None:
+            return Money(cost, priced=True)
+        if exp is not None:
+            exact = max(prod - exp, 0.0) * price
+            return Money(cost, exact, exact, exact, True)
+        # Injection non mesurée : quand la maison soutire, elle n'injecte pas (EUR-04).
+        end = min(bounds.end, now)
+        sure = self._store.energy_while_positive(
+            self._production, m.POWER_AC, self._linky, m.POWER_IMPORT, bounds.start, end
+        )
+        low = None if sure is None else min(sure, prod) * price
+        return Money(cost, None, low, prod * price, True)
 
     def curve(
         self, source: str, metric: str, start: datetime, end: datetime, step_s: int

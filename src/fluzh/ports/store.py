@@ -64,3 +64,16 @@ class HistoryStore(Protocol):
     ) -> list[SamplePoint]: ...
 
     def purge_samples_before(self, ts: datetime) -> int: ...
+
+    def energy_while_positive(
+        self,
+        source: str,
+        metric: str,
+        condition_source: str,
+        condition_metric: str,
+        start: datetime,
+        end: datetime,
+    ) -> float | None:
+        """Énergie (kWh) d'une puissance (W) pendant les minutes où une autre puissance est
+        restée positive toute la minute ; ``None`` sans aucune mesure (EUR-04)."""
+        ...

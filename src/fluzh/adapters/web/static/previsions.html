@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>Fluzh — prévisions</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fluzh">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <header class="top">
+    <h1>Fluzh</h1>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Temps réel</a>
+      <a href="/historique">Historique</a>
+      <a href="/previsions" aria-current="page">Prévisions</a>
+      <a href="/reglages">Réglages</a>
+    </nav>
+    <span id="session" class="session" hidden></span>
+  </header>
+
+  <main>
+    <p id="off" class="notice" role="status"></p>
+    <section class="forecast-days" id="days" aria-label="Production prévue, 4 jours"></section>
+
+    <article class="chart-card">
+      <header class="chart-card__head">
+        <div><h2 id="hours-title">Production prévue heure par heure</h2>
+          <p class="chart-card__sub" id="hours-sub"></p></div>
+      </header>
+      <div class="chart" id="hours-chart"></div>
+      <details class="table-view"><summary>Voir les données en tableau</summary>
+        <div class="scroll"><table id="hours-table"></table></div></details>
+    </article>
+
+    <article class="chart-card">
+      <header class="chart-card__head">
+        <div><h2>Prévu la veille et produit</h2>
+          <p class="chart-card__sub" id="cmp-sub"></p></div>
+        <div class="journal__filters">
+          <input id="cmp-day" type="date" aria-label="Jour comparé">
+        </div>
+      </header>
+      <p class="forecast-cmp" id="cmp-text" aria-live="polite"></p>
+      <ul class="forecast-notes" id="cmp-notes"></ul>
+      <ul class="legend" id="cmp-legend"></ul>
+      <div class="chart" id="cmp-chart"></div>
+      <details class="table-view"><summary>Voir les données en tableau</summary>
+        <div class="scroll"><table id="cmp-table"></table></div></details>
+    </article>
+
+    <article class="chart-card">
+      <header class="chart-card__head">
+        <div><h2>Production de chaque panneau</h2>
+          <p class="chart-card__sub">Moyenne sur 10 minutes, en W : on y voit passer l'ombre de l'arbre.</p></div>
+        <div class="journal__filters">
+          <input id="pv-day" type="date" aria-label="Jour affiché">
+        </div>
+      </header>
+      <ul class="legend" id="pv-legend"></ul>
+      <div class="chart" id="pv-chart"></div>
+      <details class="table-view"><summary>Voir les données en tableau</summary>
+        <div class="scroll"><table id="pv-table"></table></div></details>
+    </article>
+    <p id="error" class="covers__msg" role="alert"></p>
+  </main>
+
+  <footer class="foot">
+    Prévision : rayonnement sur le plan des panneaux (Open-Meteo), corrigé chaque jour par la
+    production réelle des 30 derniers jours. Euros : prix du kWh du jour (page Réglages).
+  </footer>
+
+  <script src="/static/session.js" defer></script>
+  <script src="/static/previsions.js" defer></script>
+</body>
+</html>

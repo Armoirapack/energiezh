@@ -21,6 +21,7 @@
     <nav class="nav" aria-label="Pages">
       <a href="/">Temps réel</a>
       <a href="/historique" aria-current="page">Historique</a>
+      <a href="/previsions">Prévisions</a>
       <a href="/reglages">Réglages</a>
     </nav>
     <span id="session" class="session" hidden></span>
@@ -39,6 +40,10 @@
         <button type="button" class="btn btn--icon" id="next" aria-label="Période suivante">›</button>
       </div>
       <button type="button" class="btn" id="today">Aujourd'hui</button>
+      <div class="seg" role="group" aria-label="Unité">
+        <button type="button" data-unit="kwh" aria-pressed="true">kWh</button>
+        <button type="button" data-unit="eur" aria-pressed="false">€</button>
+      </div>
     </section>
 
     <section class="kpis" id="kpis" aria-label="Bilan de la période"></section>
@@ -64,6 +69,7 @@
 
   <footer class="foot">
     Énergies calculées à partir des index des compteurs, en heure locale.
+    Euros : prix du kWh TTC en vigueur chaque jour (page Réglages), abonnement non compris.
     Les puissances du Linky sont apparentes (VA), celles de l'onduleur en watts.
   </footer>
   <script src="/static/session.js" defer></script>
