@@ -55,6 +55,9 @@ def test_liste_des_volets(env: Env) -> None:
         "target": 0,
         "motion": "arret",
         "available": True,
+        "profile": None,
+        "programme": None,
+        "climate": None,
     }
     assert len(r.json()) == 3
 

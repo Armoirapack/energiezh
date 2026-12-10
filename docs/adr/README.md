@@ -14,4 +14,4 @@ Une décision structurante = un fichier `NNNN-titre.md`, jamais modifié sur le 
 | [0008](0008-acces-familial-cloudflare.md) | Accès familial par fluzh.fr : Cloudflare Tunnel et Access, identité vérifiée aussi par l'application | Acceptée |
 | [0009](0009-notifications-web-push.md) | Notifications web (Web Push) à la place de ntfy | Acceptée |
 | [0010](0010-velux-homekit-local.md) | Volets Velux pilotés en HomeKit local (aiohomekit), sans cloud | Acceptée |
-| [0011](0011-reglages-dans-la-base.md) | Réglages d'usage dans la base, modifiables depuis l'interface ; technique et sécurité dans `fluzh.yaml` | Proposée |
+| [0011](0011-reglages-dans-la-base.md) | Réglages d'usage dans la base, modifiables depuis l'interface ; technique et sécurité dans `fluzh.yaml` | Acceptée |

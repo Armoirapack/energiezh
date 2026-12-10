@@ -21,6 +21,16 @@
 
   const say = (text) => { msg.textContent = text; };
 
+  const modeText = (c) => {
+    if (c.profile == null) return "";
+    const parts = [];
+    if (c.profile === "chambre") parts.push("chambre");
+    if (!c.programme && !c.climate) parts.push("manuel complet");
+    else if (!c.programme) parts.push("protection seule");
+    else if (!c.climate) parts.push("horaires seuls");
+    return parts.length ? `· ${parts.join(" · ")}` : "";
+  };
+
   async function send(url, method, body) {
     const res = await fetch(url, {
       method,
@@ -62,11 +72,15 @@
     li.className = "cover";
     const label = document.createElement("span");
     label.className = "cover__name";
+    const mode = document.createElement("span");
+    mode.className = "cover__mode";
     const status = document.createElement("span");
     status.className = "cover__status";
     const head = document.createElement("div");
     head.className = "cover__head";
-    head.append(label, status);
+    const title = document.createElement("span");
+    title.append(label, mode);
+    head.append(title, status);
 
     const range = document.createElement("input");
     range.type = "range";
@@ -74,7 +88,7 @@
     range.max = "100";
     range.step = "10";
     range.className = "cover__range";
-    const row = { li, state, range, label, status, busy: false, dragging: false };
+    const row = { li, state, range, label, mode, status, busy: false, dragging: false };
     range.setAttribute("aria-label", `Position de ${state.name} (0 = fermé, 100 = ouvert)`);
     range.addEventListener("input", () => {
       row.dragging = true;
@@ -99,6 +113,7 @@
   function update(row) {
     const c = row.state;
     row.label.textContent = c.name;
+    row.mode.textContent = modeText(c); // réglages du volet (spec 008, REG-09)
     row.li.classList.toggle("cover--off", !c.available);
     const disabled = row.busy || !c.available;
     for (const b of row.buttons) b.disabled = disabled;

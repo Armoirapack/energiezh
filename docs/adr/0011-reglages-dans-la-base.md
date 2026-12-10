@@ -1,6 +1,6 @@
 # 0011 — Réglages d'usage dans la base, modifiables depuis l'interface
 
-**Statut** : proposée — 2026-12-10. Voir la [spec 008](../spec/008-reglages.md) et l'[étude Velux](../etudes/velux.md) (EX-11).
+**Statut** : acceptée — 2026-12-10. Voir la [spec 008](../spec/008-reglages.md) et l'[étude Velux](../etudes/velux.md) (EX-11).
 
 ## Contexte
 Jusqu'à la 0.8.0, tous les réglages sont dans `fluzh.yaml` sur le Pi : les changer demande une connexion SSH et un redémarrage. Avec les volets, les réglages d'usage se multiplient (profils, interrupteurs par volet, horaires, seuils), et la famille doit pouvoir les changer depuis son téléphone, à tout moment (décidé le 2026-12-10).

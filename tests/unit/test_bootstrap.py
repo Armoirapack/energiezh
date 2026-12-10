@@ -17,6 +17,7 @@ from fluzh.bootstrap import (
     build_cover_driver,
     build_push,
     build_runtime,
+    build_settings,
     build_sources,
     pairing_file,
     storage_path,
@@ -199,3 +200,57 @@ def test_appairage_homekit(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> 
     assert isinstance(build_cover_driver(config), HomeKitCovers)
     explicit = AppConfig(velux=VeluxConfig(pairing_file=tmp_path / "autre.json"))
     assert pairing_file(explicit) == tmp_path / "autre.json"
+
+
+# --- Réglages (spec 008) ---------------------------------------------------------
+
+
+@pytest.mark.spec("REG-06")
+def test_alertes_suivent_les_reglages_a_chaud(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    from fluzh.core.alerts import SurplusRule
+
+    config = AppConfig(storage=StorageConfig(path=tmp_path / "f.sqlite"), linky=LinkyConfig())
+    settings = build_settings(config)
+    service = build_alerts(config, LiveState(), _NullNotifier(), settings)
+    rule = next(r for r in service._engine.rules if isinstance(r, SurplusRule))
+    assert rule.min_w_source is not None
+    assert rule.min_w_source() == 100
+    settings.update(
+        {
+            "alertes.surplus_min": 300,
+            "alertes.calme_debut": "12:00",
+            "alertes.calme_fin": "13:00",
+            "alertes.demarrage": False,
+        },
+        "a",
+    )
+    assert rule.min_w_source() == 300
+    assert service._startup_enabled() is False
+    quiet = service._quiet() if callable(service._quiet) else None
+    assert quiet is not None
+    assert datetime(2026, 12, 10, 11, 30, tzinfo=UTC).astimezone(config.tz).time() in quiet
+
+
+@pytest.mark.spec("REG-02")
+def test_reglages_en_memoire_sans_stockage(caplog: pytest.LogCaptureFixture) -> None:
+    settings = build_settings(AppConfig(storage=StorageConfig(enabled=False)))
+    settings.update({"climat.chaleur_seuil": 30}, "a")
+    assert settings.get("climat.chaleur_seuil") == 30.0
+    assert "non conservés" in caplog.text
+
+
+@pytest.mark.spec("REG-07")
+def test_noms_des_volets_selon_les_reglages() -> None:
+    config = AppConfig(
+        storage=StorageConfig(enabled=False),
+        velux=VeluxConfig(mode="simulator", volets={"SIM-1": "Bureau"}),
+    )
+    settings = build_settings(config)
+    runtime, _ = build_runtime(config, covers=build_cover_driver(config), settings=settings)
+    assert runtime.covers is not None
+    assert runtime.covers.covers()[0].name == "Bureau"
+    settings.update_cover("SIM-1", {"name": "Chambre d'amis"}, "a", "Bureau")
+    assert runtime.covers.covers()[0].name == "Chambre d'amis"
+    assert runtime.covers.default_name("SIM-1") == "Bureau"

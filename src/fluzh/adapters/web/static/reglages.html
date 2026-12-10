@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>Fluzh — réglages</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fluzh">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <header class="top">
+    <h1>Fluzh</h1>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Temps réel</a>
+      <a href="/historique">Historique</a>
+      <a href="/reglages" aria-current="page">Réglages</a>
+    </nav>
+    <span id="session" class="session" hidden></span>
+  </header>
+
+  <main class="settings">
+    <p class="notice">Chaque changement est enregistré aussitôt et noté dans l'historique.
+      Les adresses autorisées, l'onduleur et les clés se règlent dans le fichier du Pi.</p>
+    <p id="load-error" class="covers__msg" role="alert"></p>
+
+    <section id="covers-settings" class="panel" hidden>
+      <header class="panel__head"><h2>Volets</h2></header>
+      <p class="settings__help">Profil « chambre » : ouverture à l'heure des chambres les jours sans école.
+        Programme : ouverture le matin, fermeture le soir. Climat : protection contre la grêle, la pluie et la chaleur.
+        Les deux désactivés : manuel complet.</p>
+      <ul id="covers-settings-list" class="settings__list"></ul>
+    </section>
+
+    <div id="groups"></div>
+
+    <section class="panel">
+      <header class="panel__head"><h2>Historique des changements</h2></header>
+      <div class="table-view"><div class="scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Réglage</th><th>Avant</th><th>Après</th><th>Par</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div></div>
+    </section>
+  </main>
+
+  <script src="/static/session.js" defer></script>
+  <script src="/static/reglages.js" defer></script>
+</body>
+</html>

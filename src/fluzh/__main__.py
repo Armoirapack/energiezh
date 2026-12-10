@@ -178,7 +178,7 @@ def _velux(command: str, config_path: Path | None, device_id: str | None = None)
 
 def _serve(config_path: Path | None) -> int:
     from fluzh.adapters.web.app import create_app
-    from fluzh.bootstrap import build_cover_driver, build_push, build_runtime
+    from fluzh.bootstrap import build_cover_driver, build_push, build_runtime, build_settings
 
     try:
         config = load_config(config_path)
@@ -189,9 +189,10 @@ def _serve(config_path: Path | None) -> int:
         level=config.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     push = build_push(config)
-    runtime, history = build_runtime(config, push, build_cover_driver(config))
+    settings = build_settings(config)
+    runtime, history = build_runtime(config, push, build_cover_driver(config), settings)
     uvicorn.run(
-        create_app(config, runtime, history=history, push=push),
+        create_app(config, runtime, history=history, push=push, settings=settings),
         host=config.web.host,
         port=config.web.port,
         log_level=config.log_level.lower(),
