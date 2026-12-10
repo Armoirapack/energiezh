@@ -46,7 +46,7 @@ fluzh est le **cerveau énergétique de la maison**. Il observe la consommation,
 | 5. Renommage | fluzh devient Fluzh, migration du Pi | [ADR 0007](../adr/0007-nom-fluzh.md), [brief](../fluzh-brief.md) | 0.5.0 |
 | 6. Accès familial | https://fluzh.fr, Cloudflare Tunnel et Access, identité vérifiée par l'application, retrait de Tailscale | [005](005-acces-familial.md) : livrée | 0.6.0 |
 | 7. Notifications web | Web Push à la place de ntfy, activées par chacun s'il le souhaite | [006](006-notifications-web.md) : livrée | 0.7.0 |
-| 8. Volets Velux | Pilotage HomeKit local du hub VELUX ACTIVE, page de contrôle, météo (Open-Meteo), calendrier (week-ends, vacances de la zone B), automatismes en mode conseil puis actif | [étude](../etudes/velux.md) ; [007](007-volets-pilotage-manuel.md) pilotage manuel : déployée ; [008](008-reglages.md) réglages depuis l'interface ; [009](009-volets-mode-conseil.md) mode conseil ; V4 mode actif à écrire | 0.8.0 ; 0.9.0 ; 0.10.0 ; 0.11.0 |
+| 8. Volets Velux | Pilotage HomeKit local du hub VELUX ACTIVE, page de contrôle, météo (Open-Meteo), calendrier (week-ends, vacances de la zone B), automatismes en mode conseil puis actif | [étude](../etudes/velux.md) ; [007](007-volets-pilotage-manuel.md) pilotage manuel : déployée ; [008](008-reglages.md) réglages depuis l'interface : livrée ; [009](009-volets-mode-conseil.md) mode conseil ; V4 mode actif à écrire | 0.8.0 ; 0.9.0 ; 0.10.0 ; 0.11.0 |
 | 9. Prévisions | Prévision de production et de consommation (habitudes, température), conseils la veille et à J+2 ou J+3, bilans en euros. Réutilise la météo de l'étape 8 | [étude](../etudes/previsions-et-simulations.md), spec à écrire | 0.12.0 |
 | 10. Pilotage maison | Bus MQTT, capteurs, borne VE (OCPP) | à écrire | 1.x |
 

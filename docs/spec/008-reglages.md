@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Acceptée, en cours de réalisation | 2026-12-10 | 0.9.0 |
+| Livrée (0.9.0), profils chambre posés | 2026-12-10 | 0.9.0 |
 
 Première partie de l'étape V3 de l'[étude Velux](../etudes/velux.md#8-découpage-proposé) (exigences EX-11 et EX-12). Décision : [ADR 0011](../adr/0011-reglages-dans-la-base.md). Prérequis : [spec 005](005-acces-familial.md) (identité vérifiée) et [spec 007](007-volets-pilotage-manuel.md) (volets).
 
