@@ -20,6 +20,7 @@ from fluzh.core.alerts import (
     Policy,
     QuietHours,
     SurplusRule,
+    WeatherDownRule,
 )
 from fluzh.core.live import LiveSnapshot, LiveState, LiveValue
 from fluzh.domain import metrics as m
@@ -344,3 +345,15 @@ def test_service_respecte_les_heures_calmes() -> None:
         )
         == 1
     )
+
+
+@pytest.mark.spec("CSL-04")
+def test_alerte_meteo_au_dela_de_3_heures() -> None:
+    age = timedelta(hours=2)
+    rule = WeatherDownRule(lambda now: age)
+    assert not rule.check(ctx()).active
+    age = timedelta(hours=4, minutes=10)
+    check = rule.check(ctx())
+    assert check.active
+    assert check.title == "Météo indisponible"
+    assert "depuis 4 h" in check.message

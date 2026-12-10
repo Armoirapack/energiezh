@@ -1,0 +1,428 @@
+"""Mode conseil des volets (spec 009) : météo, calendrier, et journal des décisions.
+
+Trois services de fond :
+- ``WeatherService`` relit les prévisions toutes les 15 minutes (CSL-04) ;
+- ``SchoolCalendarService`` relit les vacances une fois par semaine (CSL-03) ;
+- ``CoverAdvisor`` évalue les règles chaque minute et note les décisions (CSL-11).
+En 0.10.0, rien ne commande un volet (CSL-12) : ``CoverAdvisor`` n'a pas de pilote.
+"""
+
+import asyncio
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from fluzh.core.calendar import SchoolCalendar
+from fluzh.core.covers import CoverService
+from fluzh.core.rules import (
+    Action,
+    CoverInput,
+    CoverMemory,
+    Decision,
+    Place,
+    Planned,
+    RuleSettings,
+    Schedule,
+    active_protection,
+    assess_climate,
+    count_move,
+    decide,
+    manual_move,
+    next_planned,
+    schedule,
+    settle,
+    track_protection,
+)
+from fluzh.core.settings import SettingsService
+from fluzh.domain.clock import Clock, utcnow
+from fluzh.domain.cover import CoverChanged
+from fluzh.domain.events import Event
+from fluzh.domain.school import Holiday
+from fluzh.domain.weather import (
+    DailyWeather,
+    Forecast,
+    SensorKind,
+    SensorReadings,
+    WeatherSlot,
+)
+from fluzh.ports.advisor import AdvisorStore, DecisionRecord
+from fluzh.ports.weather import SchoolCalendarProvider, Sensors, WeatherProvider
+
+log = logging.getLogger(__name__)
+
+WEATHER_INTERVAL = timedelta(minutes=15)
+CALENDAR_INTERVAL = timedelta(days=7)
+CALENDAR_RETRY = timedelta(hours=6)
+DECISIONS_KEEP = timedelta(days=365)  # CSL-11
+ALL_COVERS = "*"
+WEATHER_KEY = "meteo"
+CALENDAR_KEY = "calendrier"
+
+
+# ---- sérialisation du cache ------------------------------------------------------
+
+
+def forecast_to_json(f: Forecast) -> str:
+    return json.dumps(
+        {
+            "fetched": f.fetched.timestamp(),
+            "snow_depth_m": f.snow_depth_m,
+            "slots": [
+                [
+                    s.start.timestamp(),
+                    s.rain_mm_h,
+                    s.precipitation_mm,
+                    s.snowfall_cm,
+                    s.code,
+                    s.temperature,
+                ]
+                for s in f.slots
+            ],
+            "daily": [[d.day.isoformat(), d.tmax, d.sunshine_h] for d in f.daily],
+        }
+    )
+
+
+def forecast_from_json(raw: str) -> Forecast:
+    d = json.loads(raw)
+    return Forecast(
+        datetime.fromtimestamp(d["fetched"], UTC),
+        tuple(
+            WeatherSlot(datetime.fromtimestamp(t, UTC), r, p, sn, int(c), temp)
+            for t, r, p, sn, c, temp in d["slots"]
+        ),
+        tuple(DailyWeather(date.fromisoformat(day), tx, sh) for day, tx, sh in d["daily"]),
+        d.get("snow_depth_m", 0.0),
+    )
+
+
+def holidays_to_json(holidays: list[Holiday]) -> str:
+    return json.dumps([[h.start.isoformat(), h.end.isoformat(), h.label] for h in holidays])
+
+
+def holidays_from_json(raw: str) -> list[Holiday]:
+    return [
+        Holiday(date.fromisoformat(a), date.fromisoformat(b), label)
+        for a, b, label in json.loads(raw)
+    ]
+
+
+# ---- météo ---------------------------------------------------------------------
+
+
+class WeatherService:
+    """Garde les dernières prévisions, en mémoire et dans la base (CSL-04)."""
+
+    name = "meteo"
+
+    def __init__(
+        self,
+        provider: WeatherProvider,
+        store: AdvisorStore,
+        latitude: float,
+        longitude: float,
+        *,
+        clock: Clock = utcnow,
+        interval: timedelta = WEATHER_INTERVAL,
+    ) -> None:
+        self._provider = provider
+        self._store = store
+        # CSL-14 : coordonnées arrondies à 0,01° avant tout envoi
+        self._lat = round(latitude, 2)
+        self._lon = round(longitude, 2)
+        self._clock = clock
+        self._interval = interval
+        self.started = clock()
+        self.forecast: Forecast | None = None
+        cached = store.cache_get(WEATHER_KEY)
+        if cached is not None:
+            try:
+                self.forecast = forecast_from_json(cached[1])
+            except (ValueError, KeyError, TypeError) as exc:
+                log.warning("Météo en cache illisible (%s)", exc)
+
+    def age(self, now: datetime) -> timedelta:
+        """Âge des prévisions ; depuis le démarrage si aucune n'a encore été lue."""
+        return now - (self.forecast.fetched if self.forecast else self.started)
+
+    async def refresh(self) -> None:
+        try:
+            forecast = await self._provider.fetch(self._lat, self._lon)
+        except Exception as exc:
+            log.warning("Météo : lecture impossible (%s)", exc)
+            return
+        self.forecast = forecast
+        self._store.cache_put(WEATHER_KEY, forecast.fetched, forecast_to_json(forecast))
+        log.debug("Météo à jour (%d quarts d'heure)", len(forecast.slots))
+
+    async def run(self) -> None:
+        while True:
+            await self.refresh()
+            await asyncio.sleep(self._interval.total_seconds())
+
+
+# ---- calendrier scolaire ----------------------------------------------------------
+
+
+class SchoolCalendarService:
+    """Vacances de la zone B, relues une fois par semaine et gardées dans la base."""
+
+    name = "calendrier"
+
+    def __init__(
+        self,
+        provider: SchoolCalendarProvider,
+        store: AdvisorStore,
+        *,
+        clock: Clock = utcnow,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self._provider = provider
+        self._store = store
+        self._clock = clock
+        self._sleep = sleep
+        self.calendar = SchoolCalendar()
+        self.fetched: datetime | None = None
+        cached = store.cache_get(CALENDAR_KEY)
+        if cached is not None:
+            try:
+                self.calendar = SchoolCalendar.of(holidays_from_json(cached[1]))
+                self.fetched = cached[0]
+            except (ValueError, TypeError) as exc:
+                log.warning("Calendrier scolaire en cache illisible (%s)", exc)
+
+    async def refresh(self) -> bool:
+        try:
+            holidays = await self._provider.fetch()
+        except Exception as exc:
+            log.warning("Calendrier scolaire : lecture impossible (%s)", exc)
+            return False
+        if not holidays:
+            log.warning("Calendrier scolaire : aucune période reçue, cache conservé")
+            return False
+        now = self._clock()
+        self.calendar = SchoolCalendar.of(holidays)
+        self.fetched = now
+        self._store.cache_put(CALENDAR_KEY, now, holidays_to_json(holidays))
+        log.info(
+            "Calendrier scolaire à jour : %d périodes, connu jusqu'au %s",
+            len(self.calendar.holidays),
+            self.calendar.known_until,
+        )
+        return True
+
+    async def run(self) -> None:
+        while True:
+            due = self.fetched is None or self._clock() - self.fetched >= CALENDAR_INTERVAL
+            wait = CALENDAR_INTERVAL
+            if due and not await self.refresh():
+                wait = CALENDAR_RETRY
+            elif self.fetched is not None:
+                wait = max(timedelta(minutes=1), self.fetched + CALENDAR_INTERVAL - self._clock())
+            await self._sleep(wait.total_seconds())
+
+
+# ---- conseil ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Advice:
+    """Ce que montre la page pour un volet (CSL-13)."""
+
+    decision: Decision | None
+    since: datetime | None  # depuis quand cette décision tient
+    planned: Planned | None
+
+
+class CoverAdvisor:
+    """Évalue les règles chaque minute ; note chaque décision qui change (CSL-11)."""
+
+    name = "conseil"
+
+    def __init__(
+        self,
+        covers: CoverService,
+        settings: SettingsService,
+        weather: WeatherService,
+        calendar: SchoolCalendarService,
+        store: AdvisorStore,
+        place: Place,
+        *,
+        sensors: Sensors | None = None,
+        clock: Clock = utcnow,
+        interval_s: float = 60.0,
+        startup_wait_s: float = 30.0,
+    ) -> None:
+        self._covers = covers
+        self._settings = settings
+        self.weather = weather
+        self.calendar = calendar
+        self._store = store
+        self.place = place
+        self._sensors = sensors
+        self._clock = clock
+        self._interval = interval_s
+        self._startup_wait_s = startup_wait_s
+        self._memory: dict[str, CoverMemory] = {}
+        self._last: dict[str, Decision] = {}
+        self._since: dict[str, datetime] = {}
+        self._planned: dict[str, Planned | None] = {}
+        self._seen: dict[str, tuple[int | None, int | None]] = {}  # position, cible
+        self._last_sensor_rain: datetime | None = None
+        self.note = ""
+
+    # -- mouvements à la main (T1) --------------------------------------------------
+
+    def on_event(self, event: Event) -> None:
+        if not isinstance(event, CoverChanged):
+            return
+        c = event.cover
+        prev = self._seen.get(c.id)
+        self._seen[c.id] = (c.position, c.target)
+        if prev is None or not c.available or c.target is None or prev[1] is None:
+            return
+        if c.target == prev[1]:
+            return
+        s = RuleSettings.from_values(self._settings.values())
+        mem = self._memory.get(c.id, CoverMemory())
+        self._memory[c.id] = manual_move(mem, event.ts, prev[0], c.target, s)
+        action = "ouvrir" if c.target == 100 else "fermer" if c.target == 0 else "position"
+        self._record(
+            DecisionRecord(
+                event.ts, c.id, c.name, "main", action, c.target, "volet bougé à la main", True
+            )
+        )
+
+    # -- évaluation --------------------------------------------------------------------
+
+    def _record(self, record: DecisionRecord) -> None:
+        try:
+            self._store.add(record, keep_since=record.ts - DECISIONS_KEEP)
+        except Exception:
+            log.exception("Journal des volets : écriture impossible")
+
+    def _note(self, now: datetime, note: str, rule: str) -> None:
+        if note == self.note:
+            return
+        self.note = note
+        if note:
+            log.info("Conseil des volets : %s", note)
+            self._record(
+                DecisionRecord(now, ALL_COVERS, "Tous les volets", rule, "info", None, note, False)
+            )
+
+    def tick(self) -> None:
+        now = self._clock()
+        tz = self.place.tz
+        s = RuleSettings.from_values(self._settings.values())
+        readings = self._sensors.readings() if self._sensors else SensorReadings()
+        rain = readings.fresh(SensorKind.RAIN, now, timedelta(minutes=15))
+        if rain is not None and rain >= s.rain_mm_h:
+            self._last_sensor_rain = now
+        climate = assess_climate(
+            now, self.place, self.weather.forecast, s, readings, self._last_sensor_rain
+        )
+        cal = self.calendar.calendar
+        today = now.astimezone(tz).date()
+        days = (today - timedelta(days=1), today, today + timedelta(days=1))
+        schedules: dict[str, tuple[Schedule, Schedule, Schedule]] = {}
+
+        def plan(profile: str) -> tuple[Schedule, Schedule, Schedule]:
+            if profile not in schedules:
+                y, t, n = (schedule(d, self.place, s, profile, cal) for d in days)
+                schedules[profile] = (y, t, n)
+            return schedules[profile]
+
+        notes = []
+        if not climate.known:
+            notes.append(f"{climate.note} : aucune règle climat")
+        if "vacances" in s.no_school and not cal.knows(today):
+            notes.append("calendrier scolaire inconnu : jour compté sans école (T4)")
+        self._note(now, " ; ".join(notes), "info")
+
+        for cover in self._covers.covers():
+            self._seen.setdefault(cover.id, (cover.position, cover.target))
+            cs = self._settings.cover(cover.id, cover.name)
+            yesterday, sched, tomorrow = plan(cs.profile)
+            mem = self._memory.get(cover.id, CoverMemory())
+            prot = active_protection(climate, cs.climate)
+            mem = track_protection(mem, now, prot[0] if prot else None, cover.position)
+            decision = decide(
+                now,
+                tz,
+                CoverInput(cover.position, cs.programme, cs.climate, mem),
+                climate,
+                s,
+                yesterday,
+                sched,
+                tomorrow,
+            )
+            mem = settle(mem, decision)
+            previous = self._last.get(cover.id)
+            if not decision.same(previous):
+                self._since[cover.id] = now
+                if decision.moves:
+                    mem = count_move(mem, today)
+                if decision.action is not Action.NONE:
+                    log.info(
+                        "Conseil, volet « %s » : %s (%s : %s)",
+                        cover.name,
+                        decision.action.value,
+                        decision.rule,
+                        decision.reason,
+                    )
+                    self._record(
+                        DecisionRecord(
+                            now,
+                            cover.id,
+                            cover.name,
+                            decision.rule,
+                            decision.action.value,
+                            decision.position,
+                            decision.reason,
+                            False,  # CSL-12 : mode conseil, rien n'est appliqué
+                        )
+                    )
+            self._last[cover.id] = decision
+            self._memory[cover.id] = mem
+            self._planned[cover.id] = next_planned(now, sched, tomorrow) if cs.programme else None
+
+    def advice(self, cover_id: str) -> Advice:
+        return Advice(
+            self._last.get(cover_id), self._since.get(cover_id), self._planned.get(cover_id)
+        )
+
+    def journal(
+        self, start: datetime, end: datetime, cover_id: str | None = None
+    ) -> list[DecisionRecord]:
+        return self._store.decisions(start, end, cover_id)
+
+    def status(self) -> dict[str, Any]:
+        cal = self.calendar.calendar
+        forecast = self.weather.forecast
+        return {
+            "enabled": True,
+            "message": self.note,
+            "weather_updated": forecast.fetched if forecast else None,
+            "calendar_until": cal.known_until,
+        }
+
+    def ready(self) -> bool:
+        return self.weather.forecast is not None and self.calendar.fetched is not None
+
+    async def run(self) -> None:
+        # Premier démarrage : laisser à la météo et au calendrier le temps d'arriver,
+        # pour ne pas noter une fausse « météo inconnue ».
+        for _ in range(int(self._startup_wait_s / 0.5)):
+            if self.ready():
+                break
+            await asyncio.sleep(0.5)
+        while True:
+            try:
+                self.tick()
+            except Exception:
+                log.exception("Conseil des volets : évaluation impossible")
+            await asyncio.sleep(self._interval)

@@ -41,6 +41,12 @@ web:
 #   volets:                          # n° de série donné par le hub → nom affiché, dans l'ordre
 #     "<numéro de série>": "<nom>"   # le journal de Fluzh affiche les numéros inconnus
 
+# Coordonnées de la maison (spec 009) : mode conseil des volets (soleil, météo).
+# Jamais dans le dépôt ; arrondies à 0,01° (environ 1 km) avant d'être envoyées à Open-Meteo.
+# location:
+#   latitude: <latitude>     # ex. 48.12
+#   longitude: <longitude>   # ex. -3.45 (ouest : négatif)
+
 # Compteur Linky (sortie TIC)
 linky:
   source: simulator        # simulator (sans matériel) | serial (clé USB TIC)

@@ -80,7 +80,8 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             "conseil",
             options=(("conseil", "Conseil : Fluzh note ce qu'il ferait"), ("actif", "Actif")),
             disabled=("actif",),
-            help="Le mode actif arrivera en 0.11.0. En 0.9.0, aucune règle n'est encore évaluée.",
+            help="En mode conseil, Fluzh note dans le journal ce qu'il ferait, "
+            "sans bouger les volets. Le mode actif arrivera en 0.11.0.",
         ),
         SettingDef(
             "horaires.ouverture_min",

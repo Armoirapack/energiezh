@@ -21,6 +21,29 @@
 
   const say = (text) => { msg.textContent = text; };
 
+  // Mode conseil (spec 009, CSL-13) : prochaine action prévue et dernière décision.
+  const VERBS = { ouvrir: "ouverture", fermer: "fermeture" };
+  const clock = (iso) => {
+    const d = new Date(iso);
+    const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const today = new Date();
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    if (d.toDateString() === today.toDateString()) return `à ${time}`;
+    if (d.toDateString() === tomorrow.toDateString()) return `demain à ${time}`;
+    return `le ${d.toLocaleDateString("fr-FR")} à ${time}`;
+  };
+  const adviceText = (c) => {
+    const parts = [];
+    const a = c.advice;
+    if (a && a.action !== "rien") {
+      const what = a.action === "position" ? `position ${a.position} %` : a.action;
+      parts.push(`Conseil : ${what} (${a.rule} : ${a.reason})`);
+    }
+    const p = c.planned;
+    if (p) parts.push(`Prévu : ${VERBS[p.action] || p.action} ${clock(p.at)} (${p.reason})`);
+    return parts.join(" · ");
+  };
+
   const modeText = (c) => {
     if (c.profile == null) return "";
     const parts = [];
@@ -81,6 +104,8 @@
     const title = document.createElement("span");
     title.append(label, mode);
     head.append(title, status);
+    const advice = document.createElement("p");
+    advice.className = "cover__advice";
 
     const range = document.createElement("input");
     range.type = "range";
@@ -88,7 +113,7 @@
     range.max = "100";
     range.step = "10";
     range.className = "cover__range";
-    const row = { li, state, range, label, mode, status, busy: false, dragging: false };
+    const row = { li, state, range, label, mode, status, advice, busy: false, dragging: false };
     range.setAttribute("aria-label", `Position de ${state.name} (0 = fermé, 100 = ouvert)`);
     range.addEventListener("input", () => {
       row.dragging = true;
@@ -106,7 +131,7 @@
     controls.className = "cover__controls";
     controls.append(close, range, open);
     row.buttons = [close, open];
-    li.append(head, controls);
+    li.append(head, controls, advice);
     return row;
   }
 
@@ -114,6 +139,7 @@
     const c = row.state;
     row.label.textContent = c.name;
     row.mode.textContent = modeText(c); // réglages du volet (spec 008, REG-09)
+    row.advice.textContent = adviceText(c);
     row.li.classList.toggle("cover--off", !c.available);
     const disabled = row.busy || !c.available;
     for (const b of row.buttons) b.disabled = disabled;

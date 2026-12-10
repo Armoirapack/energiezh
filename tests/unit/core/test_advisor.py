@@ -1,0 +1,425 @@
+"""Services du mode conseil : météo, calendrier, journal des décisions (spec 009)."""
+
+import asyncio
+import logging
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from fluzh.adapters.storage.advisor_sqlite import SqliteAdvisorStore
+from fluzh.adapters.storage.settings_sqlite import SqliteSettingsStore
+from fluzh.adapters.velux.simulator import SimulatedCovers
+from fluzh.core.advisor import (
+    ALL_COVERS,
+    CALENDAR_KEY,
+    WEATHER_KEY,
+    CoverAdvisor,
+    SchoolCalendarService,
+    WeatherService,
+    forecast_from_json,
+    forecast_to_json,
+)
+from fluzh.core.bus import EventBus
+from fluzh.core.config import AppConfig
+from fluzh.core.covers import CoverService
+from fluzh.core.rules import Place
+from fluzh.core.settings import SettingsService, catalog
+from fluzh.domain.cover import CoverChanged, CoverState
+from fluzh.domain.school import Holiday
+from fluzh.domain.weather import (
+    DailyWeather,
+    Forecast,
+    SensorKind,
+    SensorReading,
+    SensorReadings,
+    WeatherSlot,
+)
+from fluzh.ports.advisor import DecisionRecord
+from fluzh.ports.weather import WeatherUnavailableError
+
+TZ = ZoneInfo("Europe/Paris")
+PLACE = Place(48.8566, 2.3522, TZ)
+
+
+class Clock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def sample_forecast(fetched: datetime, *, rain: float = 0.0, tmax: float = 15.0) -> Forecast:
+    start = fetched.replace(minute=0, second=0, microsecond=0) - timedelta(hours=12)
+    slots = tuple(
+        WeatherSlot(start + timedelta(minutes=15 * i), rain, rain / 4, 0.0, 3, 12.0)
+        for i in range(4 * 36)
+    )
+    today = fetched.astimezone(TZ).date()
+    return Forecast(fetched, slots, (DailyWeather(today, tmax, 1.0),))
+
+
+class FakeWeather:
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock
+        self.calls: list[tuple[float, float]] = []
+        self.fail = False
+        self.rain = 0.0
+
+    async def fetch(self, latitude: float, longitude: float) -> Forecast:
+        self.calls.append((latitude, longitude))
+        if self.fail:
+            raise WeatherUnavailableError("hors ligne")
+        return sample_forecast(self.clock(), rain=self.rain)
+
+
+class FakeSchool:
+    def __init__(self, holidays: list[Holiday] | None = None) -> None:
+        self.holidays = holidays or []
+        self.calls = 0
+        self.fail = False
+
+    async def fetch(self) -> list[Holiday]:
+        self.calls += 1
+        if self.fail:
+            raise OSError("hors ligne")
+        return self.holidays
+
+
+NOEL = Holiday(date(2026, 12, 19), date(2027, 1, 4), "Vacances de Noël")
+
+
+@pytest.mark.spec("CSL-04")
+def test_previsions_relues_gardees_et_coordonnees_arrondies(tmp_path: Path) -> None:
+    clock = Clock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    store = SqliteAdvisorStore(tmp_path / "fluzh.sqlite")
+    provider = FakeWeather(clock)
+    service = WeatherService(provider, store, 48.123456, -3.456789, clock=clock)
+    assert service.forecast is None
+    assert service.age(clock.now + timedelta(hours=1)) == timedelta(hours=1)
+    asyncio.run(service.refresh())
+    assert provider.calls == [(48.12, -3.46)]
+    assert service.forecast is not None
+    # Relu au redémarrage, sans Internet.
+    again = WeatherService(FakeWeather(clock), store, 48.12, -3.46, clock=clock)
+    assert again.forecast == service.forecast
+    assert again.age(clock.now + timedelta(hours=4)) == timedelta(hours=4)
+    # Une erreur garde les prévisions précédentes.
+    provider.fail = True
+    asyncio.run(service.refresh())
+    assert service.forecast == again.forecast
+
+
+@pytest.mark.spec("CSL-04")
+def test_cache_illisible_ignore(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    store = SqliteAdvisorStore(":memory:")
+    store.cache_put(WEATHER_KEY, datetime(2026, 1, 1, tzinfo=UTC), "{pas du json")
+    store.cache_put(CALENDAR_KEY, datetime(2026, 1, 1, tzinfo=UTC), "[[1]]")
+    clock = Clock(datetime(2026, 1, 1, tzinfo=UTC))
+    assert WeatherService(FakeWeather(clock), store, 0, 0).forecast is None
+    assert SchoolCalendarService(FakeSchool(), store).fetched is None
+    assert "illisible" in caplog.text
+
+
+def test_serialisation_des_previsions() -> None:
+    f = sample_forecast(datetime(2026, 12, 8, 9, 0, tzinfo=UTC), rain=3.0)
+    f = replace(f, snow_depth_m=0.02)
+    assert forecast_from_json(forecast_to_json(f)) == f
+
+
+@pytest.mark.spec("CSL-03")
+def test_calendrier_relu_chaque_semaine_et_garde(tmp_path: Path) -> None:
+    clock = Clock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    store = SqliteAdvisorStore(tmp_path / "fluzh.sqlite")
+    school = FakeSchool([NOEL])
+    service = SchoolCalendarService(school, store, clock=clock)
+    assert asyncio.run(service.refresh())
+    assert service.calendar.holidays == (NOEL,)
+    again = SchoolCalendarService(FakeSchool(), store, clock=clock)
+    assert again.calendar.holidays == (NOEL,)
+    assert again.fetched == clock.now.replace(microsecond=0)
+    # Réponse vide ou erreur : le cache reste.
+    assert not asyncio.run(again.refresh())
+    school.fail = True
+    assert not asyncio.run(service.refresh())
+    assert service.calendar.holidays == (NOEL,)
+
+
+@pytest.mark.spec("CSL-03")
+def test_boucle_du_calendrier() -> None:
+    clock = Clock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    school = FakeSchool([NOEL])
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) == 1:
+            clock.now += timedelta(days=7)  # une semaine plus tard, mais hors ligne
+            school.fail = True
+        else:
+            raise asyncio.CancelledError
+
+    service = SchoolCalendarService(
+        school, SqliteAdvisorStore(":memory:"), clock=clock, sleep=fake_sleep
+    )
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(service.run())
+    assert school.calls == 2
+    assert sleeps[0] == pytest.approx(timedelta(days=7).total_seconds())
+    assert sleeps[1] == pytest.approx(timedelta(hours=6).total_seconds())  # nouvel essai
+
+
+# ---- conseil ---------------------------------------------------------------------
+
+
+class Env:
+    def __init__(self, now: datetime, *, profile: str | None = None) -> None:
+        self.clock = Clock(now)
+        self.sim = SimulatedCovers({"SIM-1": "Chambre", "SIM-2": "Bureau"}, count=2)
+        self.bus = EventBus()
+        self.covers = CoverService(self.sim, self.bus, retry_delay_s=0, clock=self.clock)
+        self.settings = SettingsService(
+            SqliteSettingsStore(":memory:"), catalog(AppConfig()), clock=self.clock
+        )
+        if profile:
+            self.settings.update_cover("SIM-1", {"profile": profile}, "a@b.fr", "Chambre")
+        self.store = SqliteAdvisorStore(":memory:")
+        self.weather_provider = FakeWeather(self.clock)
+        self.weather = WeatherService(
+            self.weather_provider, self.store, PLACE.latitude, PLACE.longitude, clock=self.clock
+        )
+        self.school = SchoolCalendarService(FakeSchool([NOEL]), self.store, clock=self.clock)
+        asyncio.run(self.school.refresh())
+        self.sensors = SensorReadings()
+        self.advisor = CoverAdvisor(
+            self.covers,
+            self.settings,
+            self.weather,
+            self.school,
+            self.store,
+            PLACE,
+            sensors=self,
+            clock=self.clock,
+        )
+        self.bus.add_listener(self.advisor.on_event)
+
+    def readings(self) -> SensorReadings:
+        return self.sensors
+
+    def journal(self) -> list[DecisionRecord]:
+        day = self.clock.now - timedelta(days=2)
+        return self.advisor.journal(day, self.clock.now + timedelta(days=1))
+
+    def at(self, hh: int, mm: int = 0) -> None:
+        self.clock.now = datetime.combine(
+            self.clock.now.astimezone(TZ).date(),
+            datetime.min.time().replace(hour=hh, minute=mm),
+            TZ,
+        ).astimezone(UTC)
+
+
+def move(env: Env, cover_id: str, position: int) -> None:
+    """Un mouvement à la main, passé par le service des volets et le bus."""
+    env.sim._on_change = env.covers._on_change
+    asyncio.run(env.covers.set_position(cover_id, position, "a@b.fr"))
+    env.sim.step(60)
+
+
+@pytest.mark.spec("CSL-11")
+def test_une_decision_n_est_notee_que_lorsqu_elle_change() -> None:
+    env = Env(datetime(2026, 12, 8, 6, 0, tzinfo=TZ).astimezone(UTC))  # mardi
+    asyncio.run(env.weather.refresh())
+    env.advisor.tick()
+    assert env.journal() == []  # nuit, volets fermés : rien à faire
+    env.at(10)
+    asyncio.run(env.weather.refresh())
+    env.advisor.tick()
+    env.at(10, 1)
+    env.advisor.tick()
+    env.at(10, 2)
+    env.advisor.tick()
+    records = env.journal()
+    assert [(r.cover_id, r.rule, r.action, r.position, r.applied) for r in records] == [
+        ("SIM-1", "P1", "ouvrir", 100, False),
+        ("SIM-2", "P1", "ouvrir", 100, False),
+    ]
+    assert records[0].cover_name == "Chambre"
+    assert records[0].reason.startswith("lever du soleil")
+    advice = env.advisor.advice("SIM-1")
+    assert advice.decision is not None
+    assert advice.since == datetime(2026, 12, 8, 10, 0, tzinfo=TZ)
+    assert advice.planned is not None
+    assert advice.planned.action == "fermer"
+    assert env.advisor.advice("inconnu").decision is None
+
+
+@pytest.mark.spec("CSL-12")
+def test_le_mode_conseil_ne_bouge_aucun_volet() -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    asyncio.run(env.weather.refresh())
+    for minute in range(30):
+        env.at(10, minute)
+        env.advisor.tick()
+    assert [c.target for c in env.sim.covers()] == [0, 0]
+    assert all(not r.applied for r in env.journal())
+
+
+@pytest.mark.spec("CSL-08")
+def test_mouvement_a_la_main_note_et_programme_suspendu() -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    asyncio.run(env.weather.refresh())
+    env.advisor.tick()
+    env.at(10, 5)
+    move(env, "SIM-1", 100)  # quelqu'un ouvre
+    env.at(10, 6)
+    env.advisor.tick()
+    env.at(11)
+    move(env, "SIM-1", 0)  # puis referme
+    env.advisor.tick()
+    rows = [(r.cover_id, r.rule, r.action) for r in env.journal() if r.cover_id == "SIM-1"]
+    assert rows == [
+        ("SIM-1", "P1", "ouvrir"),
+        ("SIM-1", "main", "ouvrir"),
+        ("SIM-1", "main", "fermer"),
+        ("SIM-1", "T1", "attendre"),
+    ]
+    main = [r for r in env.journal() if r.rule == "main"]
+    assert all(r.applied for r in main)
+
+
+def test_evenements_ignores() -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    state = CoverState("SIM-9", "x", 0, 0)
+    env.advisor.on_event(CoverChanged(env.clock(), state))  # premier état connu
+    env.advisor.on_event(CoverChanged(env.clock(), replace(state, position=10)))  # même cible
+    env.advisor.on_event(CoverChanged(env.clock(), replace(state, target=None)))
+    assert env.journal() == []
+
+
+@pytest.mark.spec("CSL-04")
+def test_meteo_inconnue_signalee_une_fois_dans_le_journal() -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    env.advisor.tick()
+    env.at(10, 1)
+    env.advisor.tick()
+    notes = [r for r in env.journal() if r.cover_id == ALL_COVERS]
+    assert len(notes) == 1
+    assert notes[0].reason == "météo encore inconnue : aucune règle climat"
+    assert env.advisor.status()["message"] == notes[0].reason
+    asyncio.run(env.weather.refresh())
+    env.at(10, 2)
+    env.advisor.tick()
+    assert env.advisor.note == ""
+    # Filtre par volet : les notes communes restent visibles.
+    assert notes[0] in env.advisor.journal(
+        env.clock.now - timedelta(hours=1), env.clock.now, "SIM-1"
+    )
+
+
+@pytest.mark.spec("CSL-03")
+def test_calendrier_inconnu_signale_t4() -> None:
+    env = Env(datetime(2027, 3, 9, 10, 0, tzinfo=TZ).astimezone(UTC), profile="chambre")
+    asyncio.run(env.weather.refresh())
+    env.advisor.tick()
+    note = env.advisor.note
+    assert "calendrier scolaire inconnu" in note
+    sim1 = [r for r in env.journal() if r.cover_id == "SIM-1"]
+    assert sim1 == []  # chambre : jour sans école par défaut (T4), ouverture à midi
+    planned = env.advisor.advice("SIM-1").planned
+    assert planned is not None
+    assert (planned.rule, planned.reason) == ("P2", "chambre, calendrier scolaire inconnu")
+
+
+@pytest.mark.spec("CSL-05")
+def test_capteur_de_pluie_garde_le_volet_ferme_apres_l_averse() -> None:
+    env = Env(datetime(2026, 12, 8, 11, 0, tzinfo=TZ).astimezone(UTC))
+    asyncio.run(env.weather.refresh())
+    reading = SensorReading(SensorKind.RAIN, 6.0, env.clock())
+    env.sensors = SensorReadings({SensorKind.RAIN: reading})
+    env.advisor.tick()
+    env.at(11, 10)
+    env.sensors = SensorReadings(
+        {SensorKind.RAIN: SensorReading(SensorKind.RAIN, 0.0, env.clock())}
+    )
+    env.advisor.tick()
+    assert env.advisor.advice("SIM-1").decision is not None
+    assert "pluie finie à 11 h 00" in env.advisor.advice("SIM-1").decision.reason  # type: ignore[union-attr]
+
+
+@pytest.mark.spec("CSL-11")
+def test_journal_garde_un_an(tmp_path: Path) -> None:
+    store = SqliteAdvisorStore(tmp_path / "fluzh.sqlite")
+    old = DecisionRecord(datetime(2025, 1, 1, tzinfo=UTC), "A", "a", "P1", "ouvrir", 100, "", False)
+    new = replace(old, ts=datetime(2026, 12, 8, tzinfo=UTC))
+    store.add(old, keep_since=datetime(2024, 1, 1, tzinfo=UTC))
+    store.add(new, keep_since=new.ts - timedelta(days=365))
+    assert store.decisions(datetime(2020, 1, 1, tzinfo=UTC), datetime(2030, 1, 1, tzinfo=UTC)) == [
+        new
+    ]
+    assert store.cache_get("absent") is None
+
+
+def test_erreur_d_ecriture_du_journal(caplog: pytest.LogCaptureFixture) -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+
+    class Broken(SqliteAdvisorStore):
+        def add(self, record: DecisionRecord, keep_since: datetime) -> None:
+            raise OSError("disque plein")
+
+    env.advisor._store = Broken(":memory:")
+    with caplog.at_level(logging.ERROR):
+        env.advisor.tick()
+    assert "écriture impossible" in caplog.text
+
+
+def test_boucle_du_conseil_survit_a_une_erreur(caplog: pytest.LogCaptureFixture) -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    calls = 0
+
+    def boom() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("bug")
+
+    env.advisor.tick = boom  # type: ignore[method-assign]
+    env.advisor._interval = 0
+    env.advisor._startup_wait_s = 1.0  # météo jamais lue : attente puis évaluation quand même
+
+    async def scenario() -> None:
+        task = asyncio.create_task(env.advisor.run())
+        while calls < 2:
+            await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(scenario())
+    assert "évaluation impossible" in caplog.text
+
+
+def test_boucle_de_la_meteo() -> None:
+    clock = Clock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    provider = FakeWeather(clock)
+    service = WeatherService(
+        provider, SqliteAdvisorStore(":memory:"), 1, 2, clock=clock, interval=timedelta(0)
+    )
+
+    async def scenario() -> None:
+        task = asyncio.create_task(service.run())
+        while len(provider.calls) < 2:
+            await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(scenario())
+    assert service.forecast is not None
+
+
+def test_au_demarrage_le_conseil_attend_la_meteo_et_le_calendrier() -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    assert env.advisor.ready() is False  # calendrier lu, météo pas encore
+    asyncio.run(env.weather.refresh())
+    assert env.advisor.ready()

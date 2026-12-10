@@ -36,6 +36,7 @@ from fluzh.adapters.web.auth import (
     CloudflareAccessVerifier,
     SecurityHeadersMiddleware,
 )
+from fluzh.core.advisor import Advice
 from fluzh.core.config import AppConfig
 from fluzh.core.covers import CoverService, UnknownCoverError
 from fluzh.core.history import HistoryService
@@ -103,6 +104,23 @@ class SourceOut(BaseModel):
     ts: datetime
 
 
+class AdviceOut(BaseModel):
+    """Dernière décision du mode conseil pour un volet (CSL-13)."""
+
+    rule: str
+    action: str  # ouvrir, fermer, position, attendre, rien
+    position: int | None
+    reason: str
+    since: datetime | None
+
+
+class PlannedOut(BaseModel):
+    at: datetime
+    rule: str
+    action: str  # ouvrir, fermer
+    reason: str
+
+
 class CoverOut(BaseModel):
     """Un volet (VLX-01). Position : 0 = fermé, 100 = ouvert ; ``null`` = inconnue."""
 
@@ -116,9 +134,16 @@ class CoverOut(BaseModel):
     profile: str | None = None
     programme: bool | None = None
     climate: bool | None = None
+    # Mode conseil (CSL-13) ; null sans mode conseil
+    advice: AdviceOut | None = None
+    planned: PlannedOut | None = None
 
     @classmethod
-    def from_state(cls, s: CoverState, cs: CoverSettings | None = None) -> "CoverOut":
+    def from_state(
+        cls, s: CoverState, cs: CoverSettings | None = None, advice: Advice | None = None
+    ) -> "CoverOut":
+        d = advice.decision if advice else None
+        p = advice.planned if advice else None
         return cls(
             id=s.id,
             name=s.name,
@@ -129,7 +154,42 @@ class CoverOut(BaseModel):
             profile=cs.profile if cs else None,
             programme=cs.programme if cs else None,
             climate=cs.climate if cs else None,
+            advice=(
+                AdviceOut(
+                    rule=d.rule,
+                    action=d.action.value,
+                    position=d.position,
+                    reason=d.reason,
+                    since=advice.since if advice else None,
+                )
+                if d
+                else None
+            ),
+            planned=(
+                PlannedOut(at=p.at, rule=p.rule, action=p.action, reason=p.reason) if p else None
+            ),
         )
+
+
+class DecisionOut(BaseModel):
+    ts: datetime
+    cover_id: str  # « * » : note pour tous les volets
+    cover_name: str
+    rule: str
+    action: str
+    position: int | None
+    reason: str
+    applied: bool
+
+
+class DecisionsOut(BaseModel):
+    """Journal des volets d'un jour (CSL-13) et état du mode conseil."""
+
+    enabled: bool
+    message: str
+    weather_updated: datetime | None = None
+    calendar_until: date | None = None
+    decisions: list[DecisionOut] = []
 
 
 class CoverSettingsIn(BaseModel):
@@ -316,7 +376,8 @@ def create_app(
         cs = None
         if settings is not None and runtime.covers is not None:
             cs = settings.cover(state.id, runtime.covers.default_name(state.id))
-        return CoverOut.from_state(state, cs)
+        advice = runtime.advisor.advice(state.id) if runtime.advisor is not None else None
+        return CoverOut.from_state(state, cs, advice)
 
     def covers_out() -> list[CoverOut] | None:
         if runtime.covers is None:
@@ -429,6 +490,45 @@ def create_app(
         if failed:
             raise HTTPException(503, f"Hub Velux : commande non prise pour {', '.join(failed)}")
         return {"ok": True}
+
+    @app.get("/api/covers/decisions", response_model=DecisionsOut, tags=["volets"])
+    def api_cover_decisions(
+        day: Annotated[date | None, Query(alias="date")] = None,
+        cover: str | None = None,
+    ) -> DecisionsOut:
+        """Journal des volets pour un jour local, filtrable par volet (CSL-13)."""
+        require_covers()
+        advisor = runtime.advisor
+        if advisor is None:
+            return DecisionsOut(
+                enabled=False,
+                message="Mode conseil désactivé : coordonnées de la maison absentes "
+                "(section location de fluzh.yaml).",
+            )
+        tz = config.tz
+        local_day = day or clock().astimezone(tz).date()
+        start = datetime.combine(local_day, datetime.min.time(), tz)
+        end = datetime.combine(local_day + timedelta(days=1), datetime.min.time(), tz)
+        status = advisor.status()
+        return DecisionsOut(
+            enabled=True,
+            message=status["message"],
+            weather_updated=status["weather_updated"],
+            calendar_until=status["calendar_until"],
+            decisions=[
+                DecisionOut(
+                    ts=r.ts,
+                    cover_id=r.cover_id,
+                    cover_name=r.cover_name,
+                    rule=r.rule,
+                    action=r.action,
+                    position=r.position,
+                    reason=r.reason,
+                    applied=r.applied,
+                )
+                for r in advisor.journal(start, end, cover)
+            ],
+        )
 
     def require_settings() -> SettingsService:
         if settings is None:
@@ -564,6 +664,11 @@ def create_app(
     def settings_page() -> FileResponse:
         """Page des réglages (REG-08)."""
         return FileResponse(STATIC_DIR / "reglages.html")
+
+    @app.get("/volets/journal", include_in_schema=False)
+    def journal_page() -> FileResponse:
+        """Journal des volets (CSL-13)."""
+        return FileResponse(STATIC_DIR / "journal.html")
 
     @app.get("/historique", include_in_schema=False)
     def history_page() -> FileResponse:

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>Fluzh — journal des volets</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fluzh">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <header class="top">
+    <h1>Fluzh</h1>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Temps réel</a>
+      <a href="/historique">Historique</a>
+      <a href="/reglages">Réglages</a>
+    </nav>
+    <span id="session" class="session" hidden></span>
+  </header>
+
+  <main class="settings">
+    <section class="panel">
+      <header class="panel__head"><h2>Journal des volets</h2></header>
+      <p class="notice">Mode conseil : Fluzh note ce qu'il ferait, sans bouger les volets.
+        Les lignes « à la main » montrent ce que les volets ont vraiment fait.</p>
+      <div class="journal__filters">
+        <button id="prev" class="btn" type="button" aria-label="Jour précédent">◀</button>
+        <input id="day" type="date" aria-label="Jour">
+        <button id="next" class="btn" type="button" aria-label="Jour suivant">▶</button>
+        <select id="cover" aria-label="Volet"><option value="">Tous les volets</option></select>
+      </div>
+      <p id="status" class="journal__status" role="status"></p>
+      <ul id="list" class="journal__list"></ul>
+      <p id="error" class="covers__msg" role="alert"></p>
+    </section>
+  </main>
+
+  <script src="/static/session.js" defer></script>
+  <script src="/static/journal.js" defer></script>
+</body>
+</html>

@@ -119,3 +119,16 @@ def test_section_velux(tmp_path: Path) -> None:
     f.write_text("velux:\n  mode: cloud\n", encoding="utf-8")
     with pytest.raises(ConfigError):
         load_config(f)
+
+
+@pytest.mark.spec("CSL-14")
+def test_coordonnees_de_la_maison(tmp_path: Path) -> None:
+    f = tmp_path / "c.yaml"
+    f.write_text("location:\n  latitude: 48.85\n  longitude: 2.35\n", encoding="utf-8")
+    loc = load_config(f).location
+    assert loc is not None
+    assert (loc.latitude, loc.longitude) == (48.85, 2.35)
+    assert load_config(None).location is None
+    f.write_text("location:\n  latitude: 98\n  longitude: 2\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="latitude"):
+        load_config(f)

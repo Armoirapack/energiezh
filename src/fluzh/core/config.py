@@ -132,6 +132,14 @@ class VeluxConfig(_Strict):
     volets: dict[str, str] = Field(default_factory=dict)
 
 
+class LocationConfig(_Strict):
+    """Coordonnées de la maison (spec 009, CSL-14) ; dans fluzh.yaml seulement, jamais dans
+    le dépôt. Arrondies à 0,01° avant tout envoi à Open-Meteo."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
 class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
     timezone: str = "Europe/Paris"
@@ -142,6 +150,7 @@ class AppConfig(_Strict):
     linky: LinkyConfig | None = None
     deye: DeyeConfig | None = None
     velux: VeluxConfig | None = None
+    location: LocationConfig | None = None  # sans coordonnées : pas de mode conseil
 
     @field_validator("timezone")
     @classmethod

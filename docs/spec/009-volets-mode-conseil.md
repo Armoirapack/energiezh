@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Proposée | 2026-12-10 | 0.10.0 |
+| Acceptée, réalisée ; observation en cours (CSL-15) | 2026-12-10 | 0.10.0 |
 
 Deuxième partie de l'étape V3 de l'[étude Velux](../etudes/velux.md#8-découpage-proposé). Règles : [étude, §6](../etudes/velux.md#6-règles-dautomatisme-revues-le-2026-12-10). Prérequis : [spec 007](007-volets-pilotage-manuel.md) (volets) et [spec 008](008-reglages.md) (réglages).
 
@@ -51,6 +51,15 @@ Fluzh **décide, pour chaque volet, ce qu'il ferait** (ouvrir, fermer, ne rien f
 | CSL-13 | **Page et API** : la section « Volets » montre pour chaque volet la dernière décision et la prochaine action prévue ; une page `/volets/journal` liste les décisions par jour, filtrables par volet ; `GET /api/covers/decisions?date=AAAA-MM-JJ&cover=ID`. Authentification exigée. |
 | CSL-14 | **Configuration** : `location: {latitude, longitude}` dans `fluzh.yaml`. Sans coordonnées, le mode conseil est désactivé avec un message clair ; le pilotage manuel continue. |
 | CSL-15 | Vérification manuelle : pendant une semaine au moins, le journal correspond à ce que la famille aurait voulu, ou les écarts sont corrigés par les réglages ou par une correction des règles. Bilan noté dans cette spec avant la V4. |
+
+## Notes de réalisation (0.10.0)
+
+- **Pluie « prévue dans l'heure »** (C3) : le volet se ferme dès qu'une pluie moyenne ou forte est annoncée pour l'heure qui vient. Dans le scénario (c), la fermeture a donc lieu vers 14 h pour une pluie annoncée à 15 h.
+- **Confirmation par les panneaux** (C4) : pas encore utilisée. La journée ensoleillée vient de la prévision (ou d'un capteur d'ensoleillement). À revoir après l'observation (CSL-15).
+- **Mouvement à la main** : reconnu quand la position demandée au hub change sans que Fluzh l'ait commandée (télécommande, Fluzh, app Maison). Il apparaît dans le journal (« à la main »).
+- **Quota** (T2) : toutes les fermetures passent, pas seulement celles des protections ; seules les ouvertures sont supprimées.
+- **Jours d'école** : le mercredi compte comme un jour d'école.
+- Le gel (C1) s'appuie sur la météo : quand la météo est inconnue, il ne bloque rien (comme les autres règles climat).
 
 ## Configuration
 
