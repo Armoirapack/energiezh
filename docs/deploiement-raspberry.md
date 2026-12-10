@@ -347,6 +347,21 @@ Spec : [008](spec/008-reglages.md). Depuis la 0.9.0, les réglages d'usage se fo
 - Restent dans `fluzh.yaml` : adresses autorisées, Cloudflare, onduleur, clés, appairage.
 - Après le déploiement de la 0.9.0 : passer les chambres en profil « chambre » dans la page (REG-11).
 
+## 14. Volets en mode conseil
+
+Spec : [009](spec/009-volets-mode-conseil.md). Fluzh note, pour chaque volet, ce qu'il ferait (ouvrir, fermer, attendre) et pourquoi, **sans jamais bouger un volet**. Le journal se lit dans la page « Journal des volets » (lien sous les volets).
+
+1. Ajouter les coordonnées de la maison à `~/fluzh/fluzh.yaml` sur le Pi (jamais dans le dépôt) :
+   ```yaml
+   location:
+     latitude: <latitude>
+     longitude: <longitude>
+   ```
+2. Redémarrer : `cd ~/fluzh && docker compose up -d --force-recreate fluzh`.
+3. Le journal de Fluzh doit afficher « Calendrier scolaire à jour » ; la page « Journal des volets » indique l'heure de la dernière météo.
+
+Fluzh envoie à Open-Meteo les coordonnées arrondies à 0,01° (environ 1 km), toutes les 15 minutes, et interroge data.education.gouv.fr une fois par semaine ; rien d'autre ne sort. Pendant une à deux semaines, on compare le journal à ce qu'on aurait voulu, et on ajuste les réglages (CSL-15).
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

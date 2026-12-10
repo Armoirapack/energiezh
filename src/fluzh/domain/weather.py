@@ -1,0 +1,80 @@
+"""Météo prévue et mesurée (spec 009, CSL-04, CSL-05)."""
+
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+
+SLOT = timedelta(minutes=15)
+
+# Codes météo de l'OMS (WMO 4677) utilisés par les règles.
+STORM_CODES = frozenset({95, 96, 99})  # orage, avec ou sans grêle (C2)
+HEAVY_RAIN_CODES = frozenset({63, 65, 66, 67, 81, 82})  # pluie ou averse moyenne ou forte (C3)
+SNOW_CODES = frozenset({71, 73, 75, 77, 85, 86})  # neige (C1)
+
+
+@dataclass(frozen=True, slots=True)
+class WeatherSlot:
+    """Un quart d'heure, de ``start`` (UTC) à ``start + 15 min``."""
+
+    start: datetime
+    rain_mm_h: float  # pluie et averses, en mm par heure
+    precipitation_mm: float  # toutes précipitations du quart d'heure (pluie, neige fondue)
+    snowfall_cm: float
+    code: int  # code météo OMS
+    temperature: float  # °C
+
+
+@dataclass(frozen=True, slots=True)
+class DailyWeather:
+    day: date  # date locale
+    tmax: float  # °C
+    sunshine_h: float  # ensoleillement prévu, en heures
+
+
+@dataclass(frozen=True, slots=True)
+class Forecast:
+    fetched: datetime  # UTC
+    slots: tuple[WeatherSlot, ...]  # triés, du passé récent aux heures à venir
+    daily: tuple[DailyWeather, ...]
+    snow_depth_m: float = 0.0  # neige au sol, maintenant
+
+    def slot_at(self, t: datetime) -> WeatherSlot | None:
+        for s in self.slots:
+            if s.start <= t < s.start + SLOT:
+                return s
+        return None
+
+    def between(self, start: datetime, end: datetime) -> list[WeatherSlot]:
+        """Quarts d'heure qui chevauchent [start, end)."""
+        return [s for s in self.slots if s.start < end and s.start + SLOT > start]
+
+    def day(self, d: date) -> DailyWeather | None:
+        for x in self.daily:
+            if x.day == d:
+                return x
+        return None
+
+
+class SensorKind(StrEnum):
+    RAIN = "pluie"  # mm/h
+    SUNSHINE = "soleil"  # W/m²
+    TEMPERATURE = "temperature"  # °C
+
+
+@dataclass(frozen=True, slots=True)
+class SensorReading:
+    kind: SensorKind
+    value: float
+    ts: datetime  # UTC
+    name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class SensorReadings:
+    readings: dict[SensorKind, SensorReading] = field(default_factory=dict)
+
+    def fresh(self, kind: SensorKind, now: datetime, max_age: timedelta) -> float | None:
+        r = self.readings.get(kind)
+        if r is None or now - r.ts > max_age:
+            return None
+        return r.value

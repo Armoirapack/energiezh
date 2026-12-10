@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.10.0] - 2026-12-10
+
+### Ajouté
+- **Volets en mode conseil (spec 009)** : chaque minute, Fluzh décide pour chaque volet ce qu'il ferait (ouvrir, fermer, attendre), d'après les règles revues de l'étude (programme P1 à P3, climat C1 à C4, règles communes T1, T2, T4), **sans bouger aucun volet**. Chaque décision qui change est notée avec sa règle et sa raison.
+- Calculs locaux : position du soleil, lever et coucher (à moins d'une minute des éphémérides), jours fériés (Pâques comprise).
+- Météo Open-Meteo relue toutes les 15 minutes (pluie au quart d'heure, orage, neige, température, ensoleillement), gardée dans la base ; au-delà de 3 heures sans mise à jour, les règles climat s'arrêtent, le journal le signale et une alerte part.
+- Vacances de la zone B lues chaque semaine sur data.education.gouv.fr et gardées dans la base ; calendrier inconnu : jour compté sans école (T4), signalé.
+- **Ensoleillement mesuré par les panneaux** (même pan que les Velux) : la production moyenne sur 15 minutes dit si le soleil frappe la façade (règle de chaleur C4), seuil réglable (1 200 W par défaut) ; sans mesure, la prévision prend le relais.
+- Port « Capteurs » (pluie, ensoleillement, température) : une mesure locale récente passe avant la prévision. Aucun capteur réel encore.
+- Page **« Journal des volets »** (`/volets/journal`) par jour et par volet, avec les mouvements faits à la main ; sur l'accueil, chaque volet montre son conseil et sa prochaine action prévue. API `GET /api/covers/decisions?date=&cover=`.
+- Configuration : section `location` (coordonnées de la maison) dans `fluzh.yaml` ; sans elle, le mode conseil reste éteint et le pilotage manuel continue.
+
 ## [0.9.0] - 2026-12-10
 
 ### Ajouté

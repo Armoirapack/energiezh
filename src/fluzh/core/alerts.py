@@ -180,6 +180,32 @@ class InverterDownRule:
         )
 
 
+@dataclass
+class WeatherDownRule:
+    """CSL-04 : prévisions météo de plus de 3 heures, les règles climat des volets s'arrêtent."""
+
+    age: Callable[[datetime], timedelta]
+    max_age: timedelta = timedelta(hours=3)
+    key: str = "meteo"
+    policy: Policy = Policy(
+        repeat=timedelta(hours=24),
+        tags=("cloud",),
+        resolved="La météo est de nouveau à jour",
+    )
+
+    def check(self, ctx: AlertContext) -> Check:
+        age = self.age(ctx.now)
+        if age <= self.max_age:
+            return INACTIVE
+        hours = age // timedelta(hours=1)
+        return Check(
+            True,
+            "Météo indisponible",
+            f"Pas de prévisions depuis {hours} h : les volets ne sont plus protégés de la pluie, "
+            "de l'orage ni de la chaleur. Vérifiez la connexion Internet du Pi.",
+        )
+
+
 DRIVE_MARKER = ".drive-ok"
 
 

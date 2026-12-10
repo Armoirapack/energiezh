@@ -9,6 +9,8 @@ from pathlib import Path
 from fluzh import __version__
 from fluzh.adapters.deye.source import DeyeSource, SolarmanReader
 from fluzh.adapters.notify.webpush import VapidKeys, WebPushNotifier
+from fluzh.adapters.school.education import EducationCalendar
+from fluzh.adapters.storage.advisor_sqlite import SqliteAdvisorStore
 from fluzh.adapters.storage.push_sqlite import SqlitePushStore
 from fluzh.adapters.storage.settings_sqlite import SqliteSettingsStore
 from fluzh.adapters.storage.sqlite import SqliteHistoryStore
@@ -17,6 +19,8 @@ from fluzh.adapters.tic.serial_source import TicSerialSource, serial_opener
 from fluzh.adapters.tic.simulator import Scenario, TicSimulatorSource
 from fluzh.adapters.velux.homekit import HomeKitCovers, aiohomekit_opener, read_pairing_file
 from fluzh.adapters.velux.simulator import SimulatedCovers
+from fluzh.adapters.weather.openmeteo import OpenMeteo
+from fluzh.core.advisor import CoverAdvisor, SchoolCalendarService, WeatherService
 from fluzh.core.alerts import (
     AlertEngine,
     AlertService,
@@ -26,6 +30,7 @@ from fluzh.core.alerts import (
     QuietHours,
     Rule,
     SurplusRule,
+    WeatherDownRule,
 )
 from fluzh.core.backup import BackupService
 from fluzh.core.bus import EventBus
@@ -34,13 +39,16 @@ from fluzh.core.covers import CoverService
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveState
 from fluzh.core.recorder import Recorder
+from fluzh.core.rules import Place
 from fluzh.core.runtime import Runtime, Service
 from fluzh.core.settings import SettingsService, catalog
 from fluzh.domain.clock import utcnow
 from fluzh.domain.notification import Notification, Priority
+from fluzh.ports.advisor import AdvisorStore
 from fluzh.ports.cover import CoverDriver
 from fluzh.ports.notifier import Notifier
 from fluzh.ports.source import Source
+from fluzh.ports.weather import SchoolCalendarProvider, WeatherProvider
 
 log = logging.getLogger(__name__)
 
@@ -159,13 +167,58 @@ def build_runtime(
                 )
             )
         history = HistoryService(store, config.tz, linky_source=LINKY, production_source=DEYE)
-    if push is not None:
-        services.append(build_alerts(config, live, push, settings))
     cover_service = None
+    advisor = None
     if covers is not None:
         names = (lambda cid, name: settings.cover(cid, name).name) if settings else None
         cover_service = CoverService(covers, bus, names=names)
-    return Runtime(build_sources(config), live, bus, services, cover_service), history
+        if settings is not None:
+            advisor = build_advisor(config, cover_service, settings)
+    if advisor is not None:
+        bus.add_listener(advisor.on_event)
+        services.extend([advisor.weather, advisor.calendar, advisor])
+    if push is not None:
+        services.append(build_alerts(config, live, push, settings, advisor))
+    runtime = Runtime(build_sources(config), live, bus, services, cover_service, advisor)
+    return runtime, history
+
+
+def build_advisor(
+    config: AppConfig,
+    covers: CoverService,
+    settings: SettingsService,
+    *,
+    store: AdvisorStore | None = None,
+    weather: WeatherProvider | None = None,
+    school: SchoolCalendarProvider | None = None,
+) -> CoverAdvisor | None:
+    """Mode conseil des volets (spec 009) ; ``None``, avec un message, sans coordonnées."""
+    if config.location is None:
+        log.warning(
+            "Mode conseil des volets désactivé : pas de coordonnées (section location "
+            "de fluzh.yaml). Le pilotage manuel continue."
+        )
+        return None
+    if store is None:
+        if config.storage.enabled:
+            store = SqliteAdvisorStore(storage_path(config))
+        else:
+            log.warning("Journal des volets non conservé : storage.enabled est à false")
+            store = SqliteAdvisorStore(":memory:")
+    loc = config.location
+    weather_service = WeatherService(
+        weather or OpenMeteo(config.timezone), store, loc.latitude, loc.longitude
+    )
+    calendar = SchoolCalendarService(school or EducationCalendar(config.tz), store)
+    return CoverAdvisor(
+        covers,
+        settings,
+        weather_service,
+        calendar,
+        store,
+        Place(loc.latitude, loc.longitude, config.tz),
+        production_source=DEYE if config.deye is not None else None,
+    )
 
 
 def build_push(config: AppConfig) -> WebPushNotifier | None:
@@ -197,6 +250,7 @@ def build_alerts(
     live: LiveState,
     notifier: Notifier,
     settings: SettingsService | None = None,
+    advisor: CoverAdvisor | None = None,
 ) -> AlertService:
     """Règles d'alerte selon ce qui est configuré (spec 004) ; réglages à chaud (REG-06)."""
     nc = config.notifications
@@ -217,6 +271,8 @@ def build_alerts(
         rules.append(InverterDownRule(DEYE))
     if config.storage.enabled and config.storage.backup_enabled:
         rules.append(BackupRule(backup_dir(config), started_at=utcnow()))
+    if advisor is not None:
+        rules.append(WeatherDownRule(advisor.weather.age))
     startup = Notification(
         f"Fluzh {__version__} a démarré",
         f"{len(rules)} règles d'alerte surveillées.",

@@ -28,6 +28,7 @@ from fluzh.core.config import (
     AppConfig,
     DeyeConfig,
     LinkyConfig,
+    LocationConfig,
     NotificationsConfig,
     StorageConfig,
     VeluxConfig,
@@ -254,3 +255,54 @@ def test_noms_des_volets_selon_les_reglages() -> None:
     settings.update_cover("SIM-1", {"name": "Chambre d'amis"}, "a", "Bureau")
     assert runtime.covers.covers()[0].name == "Chambre d'amis"
     assert runtime.covers.default_name("SIM-1") == "Bureau"
+
+
+@pytest.mark.spec("CSL-14")
+def test_mode_conseil_selon_les_coordonnees(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    velux = VeluxConfig(mode="simulator", volets={"SIM-1": "Bureau"})
+    config = AppConfig(storage=StorageConfig(enabled=False), velux=velux)
+    settings = build_settings(config)
+    runtime, _ = build_runtime(config, covers=build_cover_driver(config), settings=settings)
+    assert runtime.advisor is None
+    assert "Mode conseil des volets désactivé" in caplog.text
+    assert runtime.covers is not None  # le pilotage manuel continue
+
+    located = AppConfig(
+        storage=StorageConfig(path=tmp_path / "fluzh.sqlite"),
+        velux=velux,
+        location=LocationConfig(latitude=48.85, longitude=2.35),
+    )
+    settings = build_settings(located)
+    runtime, _ = build_runtime(located, covers=build_cover_driver(located), settings=settings)
+    assert runtime.advisor is not None
+    assert runtime.advisor._production is None  # pas d'onduleur : la prévision seule
+    with_deye = located.model_copy(update={"deye": DEYE})
+    runtime_deye, _ = build_runtime(
+        with_deye, covers=build_cover_driver(with_deye), settings=build_settings(with_deye)
+    )
+    assert runtime_deye.advisor is not None
+    assert runtime_deye.advisor._production == "deye"
+    names = [s.name for s in runtime.services]
+    assert {"meteo", "calendrier", "conseil"} <= set(names)
+    # Sans stockage : journal en mémoire, avec un message.
+    memory = located.model_copy(update={"storage": StorageConfig(enabled=False)})
+    runtime, _ = build_runtime(memory, covers=build_cover_driver(memory), settings=settings)
+    assert runtime.advisor is not None
+    assert "Journal des volets non conservé" in caplog.text
+
+
+@pytest.mark.spec("CSL-04")
+def test_alerte_meteo_avec_le_mode_conseil(tmp_path: Path) -> None:
+    config = push_config(
+        tmp_path,
+        velux=VeluxConfig(mode="simulator"),
+        location=LocationConfig(latitude=48.85, longitude=2.35),
+    )
+    settings = build_settings(config)
+    runtime, _ = build_runtime(
+        config, build_push(config), covers=build_cover_driver(config), settings=settings
+    )
+    alerts = next(s for s in runtime.services if isinstance(s, AlertService))
+    assert [r.key for r in alerts._engine.rules] == ["sauvegarde", "meteo"]

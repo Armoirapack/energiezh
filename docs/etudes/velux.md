@@ -173,7 +173,7 @@ Exemple : un samedi chaud et ensoleillé, la chambre de Selma ne s'ouvre pas à 
 | Heure d'ouverture des chambres les jours sans école (P2) | **12 h 00** |
 | Décalage de fermeture après le coucher du soleil (P3) | **+ 15 min** |
 | Seuil de chaleur (C4 : température maximale prévue du jour) | **24 °C** (toit en ardoise) |
-| Journée ensoleillée (C4) | ensoleillement prévu ≥ 4 h dans la journée, confirmé dans la matinée par la production des panneaux (ou un capteur d'ensoleillement) |
+| Soleil sur la façade (C4) | **production des panneaux ≥ 1 200 W** en moyenne sur 15 min (même pan que les Velux ; décidé le 2026-12-10) ; sans mesure (nuit, onduleur muet) : ensoleillement prévu ≥ 4 h dans la journée. Un capteur d'ensoleillement, s'il est installé, passe en premier |
 | Façade au soleil (C4) | azimut du soleil entre **46° et 226°** (pan tourné vers 136° ± 90°), hauteur > 5° ; confirmé par la production des panneaux |
 | Pluie moyenne ou forte (C3) | **≥ 2,5 mm/h** (limite habituelle entre pluie faible et modérée), ou averse annoncée moyenne ou forte |
 | Délai de réouverture après la pluie (C3) | **1 h** sans pluie moyenne ou forte |

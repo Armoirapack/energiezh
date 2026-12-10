@@ -58,6 +58,8 @@ def test_liste_des_volets(env: Env) -> None:
         "profile": None,
         "programme": None,
         "climate": None,
+        "advice": None,
+        "planned": None,
     }
     assert len(r.json()) == 3
 

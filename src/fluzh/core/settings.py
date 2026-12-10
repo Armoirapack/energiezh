@@ -80,7 +80,8 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             "conseil",
             options=(("conseil", "Conseil : Fluzh note ce qu'il ferait"), ("actif", "Actif")),
             disabled=("actif",),
-            help="Le mode actif arrivera en 0.11.0. En 0.9.0, aucune règle n'est encore évaluée.",
+            help="En mode conseil, Fluzh note dans le journal ce qu'il ferait, "
+            "sans bouger les volets. Le mode actif arrivera en 0.11.0.",
         ),
         SettingDef(
             "horaires.ouverture_min",
@@ -141,6 +142,20 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             min=0,
             max=12,
             step=0.5,
+        ),
+        SettingDef(
+            "climat.soleil_panneaux",
+            "Climat",
+            "Plein soleil : production des panneaux à partir de (C4)",
+            "int",
+            1200,
+            unit="W",
+            min=100,
+            max=5000,
+            step=50,
+            help="Moyenne sur 15 minutes. Les panneaux sont sur le même pan que les Velux : "
+            "ils mesurent le soleil réel. Sans mesure (nuit, onduleur muet), Fluzh suit "
+            "la prévision d'ensoleillement.",
         ),
         SettingDef(
             "climat.azimut_debut",
