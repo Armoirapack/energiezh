@@ -38,7 +38,7 @@ fluzh est le **cerveau énergétique de la maison**. Il observe la consommation,
 
 | Étape | Contenu | Spec | Version |
 |---|---|---|---|
-| 0. Socle | Dépôt, outillage, CI multi-OS, release Docker, specs, ADR | [SOC](#critères-du-socle-soc) | 0.0.x |
+| 0. Socle | Dépôt, outillage, CI (Linux et Windows bloquants, macOS chaque nuit), release Docker, specs, ADR | [SOC](#critères-du-socle-soc) | 0.0.x |
 | 1. Temps réel | Production Deye réelle + Linky (simulé en attendant la clé TIC, puis réel), page web en direct | [001](001-temps-reel.md) | 0.1.0 |
 | 2. Historique | Stockage SQLite, cumuls jour/mois/année à partir des index, graphiques | [002](002-historique.md) : livrée | 0.2.0, 0.2.1 |
 | 3. Accès distant et iPhone | Tailscale, HTTPS, application installable sur l'écran d'accueil | [003](003-acces-distant.md) : livrée, remplacée par 005 | 0.3.0 |
@@ -57,5 +57,5 @@ fluzh est le **cerveau énergétique de la maison**. Il observe la consommation,
 | SOC-01 | `GET /health` répond `200` avec `{"status": "ok", "version": "<version>"}`. |
 | SOC-02 | La configuration se lit dans un fichier YAML (option `--config` ou variable `FLUZH_CONFIG`). Sans fichier, les valeurs par défaut s'appliquent. Toute clé inconnue ou valeur invalide est refusée avec un message clair. |
 | SOC-03 | `fluzh` démarre le serveur web sur l'hôte et le port configurés. Une configuration invalide arrête le programme avec le code retour 2. |
-| SOC-04 | La CI vérifie lint, formatage, typage et tests (couverture ≥ 80 %) sur Linux, macOS et Windows, et construit l'image Docker arm64. |
+| SOC-04 | La CI vérifie lint, formatage, typage et tests (couverture ≥ 80 %) sur Linux et Windows à chaque pull request et à chaque version, et construit l'image Docker arm64. Les tests sous macOS tournent **chaque nuit** et à la demande, sans bloquer (décidé le 2026-12-10 : Fluzh tourne sous Linux, et les machines macOS de GitHub sont parfois indisponibles). |
 | SOC-05 | Un tag `vX.Y.Z` publie l'image `ghcr.io/<propriétaire>/fluzh:X.Y.Z` (amd64 + arm64) et une release GitHub. Le tag doit correspondre à la version de `pyproject.toml`. |
