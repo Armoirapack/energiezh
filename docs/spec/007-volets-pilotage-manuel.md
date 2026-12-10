@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Acceptée, en cours de réalisation | 2026-12-09 | 0.8.0 |
+| Déployée (0.8.0), stabilité sur 7 jours en observation | 2026-12-10 | 0.8.0 |
 
 Étape V2 de l'[étude Velux](../etudes/velux.md#8-découpage-proposé). Décision : [ADR 0010](../adr/0010-velux-homekit-local.md). Prérequis : [spec 005](005-acces-familial.md) (identité vérifiée) et test de connexion V1 (réussi le 2026-12-09, [étude §7](../etudes/velux.md#7-risques-et-résultats-du-test-de-connexion-v1-2026-12-09)).
 
@@ -43,7 +43,7 @@ Depuis la page de Fluzh, à la maison comme à distance, **chaque membre de la f
 | VLX-08 | `fluzh velux-pair` appaire Fluzh au hub (lancée avec le réseau de l'hôte, pour trouver le hub par mDNS). Le code de l'étiquette est lu sur l'entrée standard : jamais en argument, jamais journalisé. La commande refuse d'écraser un appairage existant. Elle enregistre les clés dans `/data/velux/pairing.json` (droits 600), puis les relit avant d'annoncer la réussite. `fluzh velux-unpair` retire l'appairage, côté hub et côté Fluzh, pour pouvoir rendre le hub à l'app Maison. L'appairage du test V1 est repris tel quel lors du déploiement, sans nouvel appairage. |
 | VLX-09 | **Jamais indispensable** (EX-3). Sans section `velux`, ou sans appairage, la section « Volets » n'apparaît pas et un message clair est journalisé ; Fluzh démarre normalement. Si le hub est injoignable, le reste de Fluzh (mesures, historique, alertes) n'est pas touché. |
 | VLX-10 | En 0.8.0, Fluzh **ne bouge jamais un volet de lui-même** : seules les commandes d'une personne (VLX-05) déplacent un volet. |
-| VLX-11 | Vérification manuelle : depuis un iPhone en 4G, ouvrir puis fermer un volet ; un mouvement fait à la télécommande apparaît sur la page en moins de 10 secondes ; le volet n°9 (déduit en V1) est confirmé en journée ; après 7 jours, l'appairage tient toujours. |
+| VLX-11 | Vérification manuelle : depuis un iPhone en 4G, ouvrir puis fermer un volet ; un mouvement fait à la télécommande apparaît sur la page en moins de 10 secondes ; le volet n°9 (déduit en V1) est confirmé en journée ; après 7 jours, l'appairage tient toujours. **Validé le 2026-12-10** (0.8.0) : ouverture et fermeture en 4G, mouvement à la télécommande suivi sur la page, volet n°9 confirmé (Chambre Selma). **Reste** : la tenue de l'appairage sur 7 jours, à contrôler le 2026-12-16. |
 
 ## Configuration
 
