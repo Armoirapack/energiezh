@@ -59,6 +59,7 @@ class RuleSettings:
     close_offset: timedelta = timedelta(minutes=15)
     heat_c: float = 24.0
     sunshine_h: float = 4.0
+    pv_sunny_w: float = 1200.0
     azimuth_start: float = 46.0
     azimuth_end: float = 226.0
     elevation_min: float = 5.0
@@ -79,6 +80,7 @@ class RuleSettings:
             close_offset=timedelta(minutes=v["horaires.decalage_fermeture"]),
             heat_c=float(v["climat.chaleur_seuil"]),
             sunshine_h=float(v["climat.ensoleillement_min"]),
+            pv_sunny_w=float(v["climat.soleil_panneaux"]),
             azimuth_start=float(v["climat.azimut_debut"]),
             azimuth_end=float(v["climat.azimut_fin"]),
             elevation_min=float(v["climat.hauteur_min"]),
@@ -128,8 +130,13 @@ def assess_climate(
     s: RuleSettings,
     sensors: SensorReadings | None = None,
     last_sensor_rain: datetime | None = None,
+    pv_w: float | None = None,
 ) -> Climate:
-    """Évalue C1 à C4. Météo absente ou trop ancienne : aucune règle climat (CSL-04)."""
+    """Évalue C1 à C4. Météo absente ou trop ancienne : aucune règle climat (CSL-04).
+
+    ``pv_w`` : production moyenne des panneaux sur 15 minutes (même pan que les Velux),
+    ``None`` sans mesure récente. Ensoleillement : capteur, sinon panneaux, sinon prévision.
+    """
     tz = place.tz
     if forecast is None:
         return Climate(False, note="météo encore inconnue")
@@ -194,9 +201,13 @@ def assess_climate(
         sensor_temp is not None and sensor_temp >= s.heat_c
     )
     if sensor_sun is not None:
-        sunny = sensor_sun >= SUNNY_W_M2
+        sunny, sun_text = sensor_sun >= SUNNY_W_M2, "soleil mesuré par le capteur"
+    elif pv_w is not None:
+        sunny = pv_w >= s.pv_sunny_w
+        sun_text = f"panneaux en plein soleil ({pv_w:.0f} W)"
     else:
         sunny = daily is not None and daily.sunshine_h >= s.sunshine_h
+        sun_text = f"{daily.sunshine_h:.0f} h de soleil prévues" if daily else ""
     if hot and sunny:
         pos = sun.position(now, place.latitude, place.longitude)
         on_facade = (
@@ -204,7 +215,7 @@ def assess_climate(
         )
         if on_facade:
             shown = tmax if tmax is not None else sensor_temp
-            heat = f"chaleur ({shown:.0f} °C prévus) et soleil sur la façade"
+            heat = f"chaleur ({shown:.0f} °C prévus), {sun_text}, soleil sur la façade"
     return Climate(True, frost, storm, rain, heat)
 
 

@@ -17,6 +17,7 @@ from fluzh.core.advisor import (
     CALENDAR_KEY,
     WEATHER_KEY,
     CoverAdvisor,
+    PanelSunshine,
     SchoolCalendarService,
     WeatherService,
     forecast_from_json,
@@ -27,7 +28,9 @@ from fluzh.core.config import AppConfig
 from fluzh.core.covers import CoverService
 from fluzh.core.rules import Place
 from fluzh.core.settings import SettingsService, catalog
+from fluzh.domain import metrics as m
 from fluzh.domain.cover import CoverChanged, CoverState
+from fluzh.domain.measurement import Measurement, Unit
 from fluzh.domain.school import Holiday
 from fluzh.domain.weather import (
     DailyWeather,
@@ -423,3 +426,32 @@ def test_au_demarrage_le_conseil_attend_la_meteo_et_le_calendrier() -> None:
     assert env.advisor.ready() is False  # calendrier lu, météo pas encore
     asyncio.run(env.weather.refresh())
     assert env.advisor.ready()
+
+
+@pytest.mark.spec("CSL-16")
+def test_moyenne_des_panneaux_sur_15_minutes() -> None:
+    panels = PanelSunshine()
+    t0 = datetime(2026, 6, 16, 9, 0, tzinfo=UTC)
+    assert panels.average(t0) is None
+    for minute in range(15):
+        watts = 200.0 if minute == 7 else 1500.0  # un nuage passe une minute
+        panels.add(t0 + timedelta(minutes=minute), watts)
+    avg = panels.average(t0 + timedelta(minutes=14))
+    assert avg is not None
+    assert avg > 1200  # le nuage de passage ne suffit pas à changer d'avis
+    # Les mesures de plus de 15 minutes sont oubliées.
+    panels.add(t0 + timedelta(minutes=30), 300.0)
+    assert panels.average(t0 + timedelta(minutes=30)) == 300.0
+    # Onduleur muet depuis plus de 5 minutes (nuit, panne) : pas de mesure.
+    assert panels.average(t0 + timedelta(minutes=36)) is None
+
+
+@pytest.mark.spec("CSL-16")
+def test_le_conseil_lit_la_production_de_l_onduleur() -> None:
+    env = Env(datetime(2026, 12, 8, 10, 0, tzinfo=TZ).astimezone(UTC))
+    env.advisor._production = "deye"
+    now = env.clock()
+    env.bus.publish(Measurement(now, "deye", m.POWER_AC, 1300.0, Unit.WATT))
+    env.bus.publish(Measurement(now, "deye", m.ENERGY_TODAY, 5.0, Unit.KILOWATT_HOUR))
+    env.bus.publish(Measurement(now, "linky", m.POWER_AC, 9999.0, Unit.WATT))
+    assert env.advisor.panels.average(now) == 1300.0

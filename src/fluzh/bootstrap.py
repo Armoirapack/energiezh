@@ -217,6 +217,7 @@ def build_advisor(
         calendar,
         store,
         Place(loc.latitude, loc.longitude, config.tz),
+        production_source=DEYE if config.deye is not None else None,
     )
 
 

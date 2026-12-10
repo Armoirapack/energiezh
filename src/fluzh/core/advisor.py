@@ -10,6 +10,7 @@ En 0.10.0, rien ne commande un volet (CSL-12) : ``CoverAdvisor`` n'a pas de pilo
 import asyncio
 import json
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -37,9 +38,11 @@ from fluzh.core.rules import (
     track_protection,
 )
 from fluzh.core.settings import SettingsService
+from fluzh.domain import metrics as m
 from fluzh.domain.clock import Clock, utcnow
 from fluzh.domain.cover import CoverChanged
 from fluzh.domain.events import Event
+from fluzh.domain.measurement import Measurement
 from fluzh.domain.school import Holiday
 from fluzh.domain.weather import (
     DailyWeather,
@@ -225,6 +228,30 @@ class SchoolCalendarService:
             await self._sleep(wait.total_seconds())
 
 
+# ---- ensoleillement mesuré par les panneaux -----------------------------------------
+
+PV_WINDOW = timedelta(minutes=15)
+PV_MAX_AGE = timedelta(minutes=5)  # au-delà, l'onduleur est muet (nuit, panne)
+
+
+class PanelSunshine:
+    """Production moyenne des panneaux sur 15 minutes (C4) ; lisse les nuages de passage."""
+
+    def __init__(self) -> None:
+        self._samples: deque[tuple[datetime, float]] = deque()
+
+    def add(self, ts: datetime, watts: float) -> None:
+        self._samples.append((ts, watts))
+        while self._samples and ts - self._samples[0][0] > PV_WINDOW:
+            self._samples.popleft()
+
+    def average(self, now: datetime) -> float | None:
+        recent = [w for ts, w in self._samples if now - ts <= PV_WINDOW]
+        if not recent or now - self._samples[-1][0] > PV_MAX_AGE:
+            return None
+        return sum(recent) / len(recent)
+
+
 # ---- conseil ---------------------------------------------------------------------
 
 
@@ -255,6 +282,7 @@ class CoverAdvisor:
         clock: Clock = utcnow,
         interval_s: float = 60.0,
         startup_wait_s: float = 30.0,
+        production_source: str | None = None,
     ) -> None:
         self._covers = covers
         self._settings = settings
@@ -266,6 +294,8 @@ class CoverAdvisor:
         self._clock = clock
         self._interval = interval_s
         self._startup_wait_s = startup_wait_s
+        self._production = production_source  # onduleur (source des mesures), ou None
+        self.panels = PanelSunshine()
         self._memory: dict[str, CoverMemory] = {}
         self._last: dict[str, Decision] = {}
         self._since: dict[str, datetime] = {}
@@ -277,6 +307,10 @@ class CoverAdvisor:
     # -- mouvements à la main (T1) --------------------------------------------------
 
     def on_event(self, event: Event) -> None:
+        if isinstance(event, Measurement):
+            if event.source == self._production and event.metric == m.POWER_AC:
+                self.panels.add(event.ts, event.value)
+            return
         if not isinstance(event, CoverChanged):
             return
         c = event.cover
@@ -323,7 +357,13 @@ class CoverAdvisor:
         if rain is not None and rain >= s.rain_mm_h:
             self._last_sensor_rain = now
         climate = assess_climate(
-            now, self.place, self.weather.forecast, s, readings, self._last_sensor_rain
+            now,
+            self.place,
+            self.weather.forecast,
+            s,
+            readings,
+            self._last_sensor_rain,
+            self.panels.average(now),
         )
         cal = self.calendar.calendar
         today = now.astimezone(tz).date()

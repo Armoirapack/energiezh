@@ -277,6 +277,13 @@ def test_mode_conseil_selon_les_coordonnees(
     settings = build_settings(located)
     runtime, _ = build_runtime(located, covers=build_cover_driver(located), settings=settings)
     assert runtime.advisor is not None
+    assert runtime.advisor._production is None  # pas d'onduleur : la prévision seule
+    with_deye = located.model_copy(update={"deye": DEYE})
+    runtime_deye, _ = build_runtime(
+        with_deye, covers=build_cover_driver(with_deye), settings=build_settings(with_deye)
+    )
+    assert runtime_deye.advisor is not None
+    assert runtime_deye.advisor._production == "deye"
     names = [s.name for s in runtime.services]
     assert {"meteo", "calendrier", "conseil"} <= set(names)
     # Sans stockage : journal en mémoire, avec un message.

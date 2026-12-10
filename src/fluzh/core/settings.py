@@ -144,6 +144,20 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             step=0.5,
         ),
         SettingDef(
+            "climat.soleil_panneaux",
+            "Climat",
+            "Plein soleil : production des panneaux à partir de (C4)",
+            "int",
+            1200,
+            unit="W",
+            min=100,
+            max=5000,
+            step=50,
+            help="Moyenne sur 15 minutes. Les panneaux sont sur le même pan que les Velux : "
+            "ils mesurent le soleil réel. Sans mesure (nuit, onduleur muet), Fluzh suit "
+            "la prévision d'ensoleillement.",
+        ),
+        SettingDef(
             "climat.azimut_debut",
             "Climat",
             "Façade au soleil : azimut du soleil, début (C4)",

@@ -511,3 +511,29 @@ def test_pluie_vue_par_le_capteur_garde_le_volet_ferme_le_temps_du_delai() -> No
     fc = replace(forecast(day), fetched=t)
     c = assess_climate(t, PLACE, fc, S, dry, last_sensor_rain=t - timedelta(minutes=20))
     assert c.rain == "pluie finie à 10 h 40, réouverture à 11 h 40"
+
+
+@pytest.mark.spec("CSL-16")
+def test_panneaux_passent_avant_la_prevision_d_ensoleillement() -> None:
+    day = date(2026, 6, 16)
+    t = local(day, 11)
+    sunny_forecast = replace(forecast(day, tmax=28, sunshine_h=9), fetched=t)
+    cloudy_forecast = replace(forecast(day, tmax=28, sunshine_h=1), fetched=t)
+    # Ciel couvert en réalité malgré la prévision : pas de fermeture.
+    assert assess_climate(t, PLACE, sunny_forecast, S, pv_w=600).heat is None
+    # Plein soleil sur les panneaux malgré une prévision médiocre : fermeture.
+    heat = assess_climate(t, PLACE, cloudy_forecast, S, pv_w=1450).heat
+    assert heat == "chaleur (28 °C prévus), panneaux en plein soleil (1450 W), soleil sur la façade"
+    # Sans mesure (onduleur muet) : la prévision décide.
+    assert assess_climate(t, PLACE, sunny_forecast, S, pv_w=None).heat is not None
+    # Un vrai capteur d'ensoleillement passe avant les panneaux.
+    dull = SensorReadings({SensorKind.SUNSHINE: SensorReading(SensorKind.SUNSHINE, 40, t)})
+    assert assess_climate(t, PLACE, cloudy_forecast, S, dull, pv_w=1900).heat is None
+    # Le seuil se règle (spec 008).
+    assert (
+        assess_climate(t, PLACE, cloudy_forecast, replace(S, pv_sunny_w=1500), pv_w=1450).heat
+        is None
+    )
+    # Pas assez chaud : rien, même en plein soleil.
+    cool = replace(forecast(day, tmax=20, sunshine_h=9), fetched=t)
+    assert assess_climate(t, PLACE, cool, S, pv_w=1900).heat is None
