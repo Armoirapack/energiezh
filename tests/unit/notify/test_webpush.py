@@ -166,7 +166,8 @@ def notifier(tmp_path: Path, service: PushService) -> WebPushNotifier:
 
 @pytest.mark.spec("WPN-04")
 @pytest.mark.spec("WPN-08")
-def test_envoi_chiffre_a_tous_les_abonnes(tmp_path: Path) -> None:
+def test_envoi_chiffre_a_tous_les_abonnes(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
     service = PushService()
     wp = notifier(tmp_path, service)
     alice, bob = Browser(), Browser()
@@ -187,6 +188,7 @@ def test_envoi_chiffre_a_tous_les_abonnes(tmp_path: Path) -> None:
     }
     bob_body = sent["https://fcm.googleapis.com/fcm/send/bob"][0]
     assert json.loads(bob.decrypt(bob_body))["title"] == "☀️ Surplus solaire"
+    assert "Notification « Surplus solaire » envoyée à 2 appareil(s)" in caplog.text
 
 
 @pytest.mark.spec("WPN-04")
@@ -236,6 +238,7 @@ def test_sans_abonne_rien_a_envoyer(tmp_path: Path, caplog: pytest.LogCaptureFix
     wp.send(Notification("Seul", "m"))
     assert service.requests == []
     assert "Aucun appareil abonné" in caplog.text
+    assert "envoyée à" not in caplog.text
 
 
 class _Response:

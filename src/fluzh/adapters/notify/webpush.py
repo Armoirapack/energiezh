@@ -259,3 +259,7 @@ class WebPushNotifier:
             log.info("Aucun appareil abonné : « %s » non envoyée", notification.title)
         elif report.sent == 0 and report.failed:
             raise OSError(f"aucun envoi réussi ({report.failed} échecs)")
+        else:
+            log.info(
+                "Notification « %s » envoyée à %d appareil(s)", notification.title, report.sent
+            )
