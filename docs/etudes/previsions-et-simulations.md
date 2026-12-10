@@ -139,8 +139,8 @@ Chaque étape aura sa spec dans `docs/spec/`, avec des critères d'acceptation n
 
 | Sujet | Question | Statut |
 |---|---|---|
-| Panneaux | Orientation (sud-est, comme les Velux) et inclinaison exactes | à fournir |
-| Tarif | Date d'effet du prix actuel | à fournir |
+| Panneaux | 4 × 500 Wc au sol, inclinés à 45°, alignés sur la maison (136°) ; ombre d'un arbre sur une partie des panneaux certains matins d'été ; pic d'environ 1 900 W | fourni le 2026-12-10 |
+| Tarif | Tarifs datés saisis dans la page Réglages (changements de fournisseur possibles) | décidé le 2026-12-10 (spec 010) |
 | Eau chaude | Mode de chauffage | à fournir |
 | Appareils | Liste des appareils à décaler et leur consommation | à fournir |
 | Heure du conseil de la veille | 19 h ? | à valider |
