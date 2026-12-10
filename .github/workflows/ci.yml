@@ -33,7 +33,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Bloquants : Linux (Fluzh tourne sur le Pi, sous Linux) et Windows (rapide).
+        # macOS : chaque nuit, sans bloquer (nightly-macos.yml) ; les machines macOS
+        # de GitHub sont parfois indisponibles pendant de longues minutes.
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
