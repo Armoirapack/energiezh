@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -85,20 +85,23 @@ class SurplusRule:
         tags=("sunny",),
     )
 
+    min_w_source: Callable[[], float] | None = None  # réglage modifiable à chaud (REG-06)
+
     def check(self, ctx: AlertContext) -> Check:
+        min_w = self.min_w_source() if self.min_w_source is not None else self.min_w
         exported = _fresh(ctx, self.linky, m.POWER_EXPORT)
         imported = _fresh(ctx, self.linky, m.POWER_IMPORT)
         produced = _fresh(ctx, self.production, m.POWER_AC)
         hint = "Bon moment pour lancer le lave-linge, le lave-vaisselle ou une charge."
         if exported is not None:
-            if exported <= self.min_w:
+            if exported <= min_w:
                 return INACTIVE
             return Check(
                 True,
                 "Vous injectez dans le réseau",
                 f"{_fr(exported)} VA partent dans le réseau. {hint}",
             )
-        if imported == 0 and produced is not None and produced > self.min_w:
+        if imported == 0 and produced is not None and produced > min_w:
             return Check(
                 True,
                 "Surplus solaire",
@@ -319,8 +322,9 @@ class AlertService:
         live: LiveState,
         tz: ZoneInfo,
         *,
-        quiet: QuietHours | None = QuietHours(),
+        quiet: QuietHours | Callable[[], QuietHours | None] | None = QuietHours(),
         startup: Notification | None = None,
+        startup_enabled: Callable[[], bool] = lambda: True,
         clock: Clock = utcnow,
         interval_s: float = CHECK_INTERVAL_S,
     ) -> None:
@@ -330,13 +334,15 @@ class AlertService:
         self._tz = tz
         self._quiet = quiet
         self._startup = startup
+        self._startup_enabled = startup_enabled
         self._clock = clock
         self._interval = interval_s
 
     def tick(self, now: datetime) -> list[Notification]:
         local = now.astimezone(self._tz)
         ctx = AlertContext(now, local, self._live.snapshot(now))
-        quiet = self._quiet is not None and local.time() in self._quiet
+        hours = self._quiet() if callable(self._quiet) else self._quiet
+        quiet = hours is not None and local.time() in hours
         return self._engine.tick(ctx, quiet=quiet)
 
     async def _send(self, notifications: Sequence[Notification]) -> None:
@@ -348,7 +354,7 @@ class AlertService:
                 log.exception("Notification « %s » : envoi impossible", n.title)
 
     async def run(self) -> None:
-        if self._startup is not None:
+        if self._startup is not None and self._startup_enabled():
             await self._send([self._startup])
         while True:
             await asyncio.sleep(self._interval)

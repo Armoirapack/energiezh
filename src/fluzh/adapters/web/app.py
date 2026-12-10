@@ -2,11 +2,12 @@
 
 import asyncio
 import contextlib
+import json
 import logging
 from collections.abc import AsyncIterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import (
     BackgroundTasks,
@@ -40,6 +41,7 @@ from fluzh.core.covers import CoverService, UnknownCoverError
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveSnapshot
 from fluzh.core.runtime import Runtime
+from fluzh.core.settings import CoverSettings, SettingDef, SettingsError, SettingsService
 from fluzh.core.stats import EnergyBalance, Period
 from fluzh.domain.clock import Clock, utcnow
 from fluzh.domain.cover import CoverState
@@ -110,9 +112,13 @@ class CoverOut(BaseModel):
     target: int | None
     motion: str  # arret, ouverture, fermeture
     available: bool
+    # Réglages du volet (REG-09) ; null sans réglages
+    profile: str | None = None
+    programme: bool | None = None
+    climate: bool | None = None
 
     @classmethod
-    def from_state(cls, s: CoverState) -> "CoverOut":
+    def from_state(cls, s: CoverState, cs: CoverSettings | None = None) -> "CoverOut":
         return cls(
             id=s.id,
             name=s.name,
@@ -120,7 +126,65 @@ class CoverOut(BaseModel):
             target=s.target,
             motion=s.motion.value,
             available=s.available,
+            profile=cs.profile if cs else None,
+            programme=cs.programme if cs else None,
+            climate=cs.climate if cs else None,
         )
+
+
+class CoverSettingsIn(BaseModel):
+    """Réglages d'un volet (REG-04) ; seuls les champs fournis sont modifiés."""
+
+    name: str | None = None
+    profile: str | None = None
+    programme: bool | None = None
+    climate: bool | None = None
+
+
+class SettingDefOut(BaseModel):
+    key: str
+    group: str
+    label: str
+    kind: str
+    default: Any
+    unit: str
+    min: float | None
+    max: float | None
+    step: float | None
+    options: list[tuple[str, str]]
+    disabled: list[str]
+    help: str
+
+    @classmethod
+    def from_def(cls, d: SettingDef) -> "SettingDefOut":
+        return cls(
+            key=d.key,
+            group=d.group,
+            label=d.label,
+            kind=d.kind,
+            default=d.default,
+            unit=d.unit,
+            min=d.min,
+            max=d.max,
+            step=d.step,
+            options=list(d.options),
+            disabled=list(d.disabled),
+            help=d.help,
+        )
+
+
+class SettingsOut(BaseModel):
+    defs: list[SettingDefOut]
+    values: dict[str, Any]
+
+
+class SettingChangeOut(BaseModel):
+    ts: datetime
+    email: str
+    key: str
+    label: str
+    old: Any  # null = valeur par défaut
+    new: Any
 
 
 class CoverIn(BaseModel):
@@ -140,9 +204,9 @@ class LiveOut(BaseModel):
     covers: list[CoverOut] | None = None
 
     @classmethod
-    def from_snapshot(cls, snap: LiveSnapshot, covers: list[CoverState] | None = None) -> "LiveOut":
+    def from_snapshot(cls, snap: LiveSnapshot, covers: list["CoverOut"] | None = None) -> "LiveOut":
         return cls(
-            covers=None if covers is None else [CoverOut.from_state(c) for c in covers],
+            covers=covers,
             ts=snap.ts,
             house_consumption=snap.house_consumption,
             sources={
@@ -208,6 +272,7 @@ def create_app(
     history: HistoryService | None = None,
     verifier: AccessVerifier | None = None,
     push: WebPushNotifier | None = None,
+    settings: SettingsService | None = None,
 ) -> FastAPI:
     """Construit l'application web ; démarre et arrête les sources avec le serveur.
 
@@ -247,9 +312,19 @@ def create_app(
         email: str | None = getattr(request.state, "user_email", None)
         return email
 
+    def cover_out(state: CoverState) -> CoverOut:
+        cs = None
+        if settings is not None and runtime.covers is not None:
+            cs = settings.cover(state.id, runtime.covers.default_name(state.id))
+        return CoverOut.from_state(state, cs)
+
+    def covers_out() -> list[CoverOut] | None:
+        if runtime.covers is None:
+            return None
+        return [cover_out(c) for c in runtime.covers.covers()]
+
     def live() -> LiveOut:
-        covers = runtime.covers.covers() if runtime.covers is not None else None
-        return LiveOut.from_snapshot(runtime.live.snapshot(clock()), covers)
+        return LiveOut.from_snapshot(runtime.live.snapshot(clock()), covers_out())
 
     @app.get("/health", response_model=HealthResponse, tags=["système"])
     def health() -> HealthResponse:
@@ -329,7 +404,8 @@ def create_app(
     @app.get("/api/covers", response_model=list[CoverOut], tags=["volets"])
     def api_covers() -> list[CoverOut]:
         """Volets et leur état (VLX-05)."""
-        return [CoverOut.from_state(c) for c in require_covers().covers()]
+        require_covers()
+        return covers_out() or []
 
     @app.put("/api/covers/{cover_id}", status_code=202, tags=["volets"])
     async def api_cover_set(cover_id: str, body: CoverIn, request: Request) -> dict[str, bool]:
@@ -353,6 +429,69 @@ def create_app(
         if failed:
             raise HTTPException(503, f"Hub Velux : commande non prise pour {', '.join(failed)}")
         return {"ok": True}
+
+    def require_settings() -> SettingsService:
+        if settings is None:
+            raise HTTPException(404, "Réglages indisponibles")
+        return settings
+
+    @app.get("/api/settings", response_model=SettingsOut, tags=["réglages"])
+    def api_settings() -> SettingsOut:
+        """Catalogue des réglages et valeurs actuelles (REG-04)."""
+        service = require_settings()
+        return SettingsOut(
+            defs=[SettingDefOut.from_def(d) for d in service.defs], values=service.values()
+        )
+
+    @app.put("/api/settings", response_model=SettingsOut, tags=["réglages"])
+    def api_settings_update(body: dict[str, Any], request: Request) -> SettingsOut:
+        """Modifie un ou plusieurs réglages, tous ou aucun (REG-01, REG-04)."""
+        service = require_settings()
+        same_origin(request)
+        try:
+            values = service.update(body, who(request))
+        except SettingsError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return SettingsOut(defs=[SettingDefOut.from_def(d) for d in service.defs], values=values)
+
+    @app.put("/api/covers/{cover_id}/settings", response_model=CoverOut, tags=["réglages"])
+    def api_cover_settings(cover_id: str, body: CoverSettingsIn, request: Request) -> CoverOut:
+        """Nom, profil et interrupteurs Programme et Climat d'un volet (REG-04)."""
+        service = require_settings()
+        covers = require_covers()
+        same_origin(request)
+        try:
+            default = covers.default_name(cover_id)
+        except UnknownCoverError as exc:
+            raise HTTPException(404, "Volet inconnu") from exc
+        try:
+            service.update_cover(
+                cover_id, body.model_dump(exclude_none=True), who(request), default
+            )
+        except SettingsError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return cover_out(covers.get(cover_id))
+
+    @app.get("/api/settings/history", response_model=list[SettingChangeOut], tags=["réglages"])
+    def api_settings_history() -> list[SettingChangeOut]:
+        """Les 100 derniers changements de réglages (REG-03)."""
+        service = require_settings()
+        names = {c.id: c.name for c in runtime.covers.covers()} if runtime.covers else {}
+
+        def decode(raw: str | None) -> Any:
+            return None if raw is None else json.loads(raw)
+
+        return [
+            SettingChangeOut(
+                ts=c.ts,
+                email=c.email,
+                key=c.key,
+                label=service.label(c.key, names),
+                old=decode(c.old),
+                new=decode(c.new),
+            )
+            for c in service.history(100)
+        ]
 
     @app.get("/api/live", response_model=LiveOut, tags=["temps réel"])
     def api_live() -> LiveOut:
@@ -420,6 +559,11 @@ def create_app(
     def service_worker() -> FileResponse:
         """Service worker des notifications, à la racine pour couvrir tout le site (WPN-01)."""
         return FileResponse(STATIC_DIR / "sw.js", media_type="text/javascript")
+
+    @app.get("/reglages", include_in_schema=False)
+    def settings_page() -> FileResponse:
+        """Page des réglages (REG-08)."""
+        return FileResponse(STATIC_DIR / "reglages.html")
 
     @app.get("/historique", include_in_schema=False)
     def history_page() -> FileResponse:

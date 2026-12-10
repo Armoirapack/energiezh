@@ -4,6 +4,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.9.0] - 2026-12-10
+
+### Ajouté
+- **Page « Réglages » (spec 008, ADR 0011)** : tous les réglages d'usage se font depuis Fluzh, par toute personne autorisée, sans fichier ni redémarrage. Chaque valeur est contrôlée par le Pi, peut revenir à sa valeur par défaut, et chaque changement est noté dans un historique (qui, quand, avant, après), gardé 2 ans.
+- Volets : nom affiché, profil (normal ou chambre), interrupteurs Programme et Climat, volet par volet ; la page d'accueil les montre. Réglages des horaires, du climat et de la batterie, utilisés par le mode conseil à venir (0.10.0).
+- Alertes : heures calmes, seuil de surplus et notification de démarrage réglables à chaud.
+- API : `GET` et `PUT /api/settings`, `PUT /api/covers/{id}/settings`, `GET /api/settings/history`.
+
+### Modifié
+- Les valeurs `notifications` et `velux.volets` de `fluzh.yaml` deviennent des valeurs de départ : une fois changées depuis la page, la page l'emporte.
+
 ## [0.8.0] - 2026-12-09
 
 ### Ajouté

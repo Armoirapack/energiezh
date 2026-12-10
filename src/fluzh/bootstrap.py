@@ -10,6 +10,7 @@ from fluzh import __version__
 from fluzh.adapters.deye.source import DeyeSource, SolarmanReader
 from fluzh.adapters.notify.webpush import VapidKeys, WebPushNotifier
 from fluzh.adapters.storage.push_sqlite import SqlitePushStore
+from fluzh.adapters.storage.settings_sqlite import SqliteSettingsStore
 from fluzh.adapters.storage.sqlite import SqliteHistoryStore
 from fluzh.adapters.tic.protocol import TicMode
 from fluzh.adapters.tic.serial_source import TicSerialSource, serial_opener
@@ -34,6 +35,7 @@ from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveState
 from fluzh.core.recorder import Recorder
 from fluzh.core.runtime import Runtime, Service
+from fluzh.core.settings import SettingsService, catalog
 from fluzh.domain.clock import utcnow
 from fluzh.domain.notification import Notification, Priority
 from fluzh.ports.cover import CoverDriver
@@ -116,10 +118,19 @@ def build_cover_driver(config: AppConfig) -> CoverDriver | None:
     return HomeKitCovers(aiohomekit_opener(pairing), vc.volets)
 
 
+def build_settings(config: AppConfig) -> SettingsService:
+    """Réglages d'usage (spec 008), dans la base ; en mémoire si le stockage est désactivé."""
+    if config.storage.enabled:
+        return SettingsService(SqliteSettingsStore(storage_path(config)), catalog(config))
+    log.warning("Réglages non conservés : storage.enabled est à false (perdus au redémarrage)")
+    return SettingsService(SqliteSettingsStore(":memory:"), catalog(config))
+
+
 def build_runtime(
     config: AppConfig,
     push: WebPushNotifier | None = None,
     covers: CoverDriver | None = None,
+    settings: SettingsService | None = None,
 ) -> tuple[Runtime, HistoryService | None]:
     """Assemble sources, état en direct et, si activé, l'historique (enregistreur + service),
     les alertes (envoyées par ``push``) et les volets (``covers``)."""
@@ -149,8 +160,11 @@ def build_runtime(
             )
         history = HistoryService(store, config.tz, linky_source=LINKY, production_source=DEYE)
     if push is not None:
-        services.append(build_alerts(config, live, push))
-    cover_service = CoverService(covers, bus) if covers is not None else None
+        services.append(build_alerts(config, live, push, settings))
+    cover_service = None
+    if covers is not None:
+        names = (lambda cid, name: settings.cover(cid, name).name) if settings else None
+        cover_service = CoverService(covers, bus, names=names)
     return Runtime(build_sources(config), live, bus, services, cover_service), history
 
 
@@ -178,32 +192,53 @@ def build_push(config: AppConfig) -> WebPushNotifier | None:
     )
 
 
-def build_alerts(config: AppConfig, live: LiveState, notifier: Notifier) -> AlertService:
-    """Règles d'alerte selon ce qui est configuré (spec 004)."""
+def build_alerts(
+    config: AppConfig,
+    live: LiveState,
+    notifier: Notifier,
+    settings: SettingsService | None = None,
+) -> AlertService:
+    """Règles d'alerte selon ce qui est configuré (spec 004) ; réglages à chaud (REG-06)."""
     nc = config.notifications
     rules: list[Rule] = []
     if config.linky is not None:
-        rules.append(SurplusRule(nc.surplus_min_w, linky=LINKY, production=DEYE))
+        rules.append(
+            SurplusRule(
+                nc.surplus_min_w,
+                linky=LINKY,
+                production=DEYE,
+                min_w_source=(
+                    (lambda: settings.number("alertes.surplus_min")) if settings else None
+                ),
+            )
+        )
         rules.append(LinkyDownRule(LINKY))
     if config.deye is not None:
         rules.append(InverterDownRule(DEYE))
     if config.storage.enabled and config.storage.backup_enabled:
         rules.append(BackupRule(backup_dir(config), started_at=utcnow()))
-    startup = (
-        Notification(
-            f"Fluzh {__version__} a démarré",
-            f"{len(rules)} règles d'alerte surveillées.",
-            Priority.LOW,
-            ("rocket",),
-        )
-        if nc.startup
-        else None
+    startup = Notification(
+        f"Fluzh {__version__} a démarré",
+        f"{len(rules)} règles d'alerte surveillées.",
+        Priority.LOW,
+        ("rocket",),
     )
+    if settings is None:
+        return AlertService(
+            AlertEngine(rules),
+            notifier,
+            live,
+            config.tz,
+            quiet=QuietHours(nc.quiet_start, nc.quiet_end),
+            startup=startup if nc.startup else None,
+        )
+    s = settings
     return AlertService(
         AlertEngine(rules),
         notifier,
         live,
         config.tz,
-        quiet=QuietHours(nc.quiet_start, nc.quiet_end),
+        quiet=lambda: QuietHours(s.time("alertes.calme_debut"), s.time("alertes.calme_fin")),
         startup=startup,
+        startup_enabled=lambda: bool(s.get("alertes.demarrage")),
     )

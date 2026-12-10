@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
+from dataclasses import replace
 
 from fluzh.core.bus import EventBus
 from fluzh.domain.clock import Clock, utcnow
@@ -32,8 +34,10 @@ class CoverService:
         attempts: int = 3,
         retry_delay_s: float = 2.0,
         clock: Clock = utcnow,
+        names: Callable[[str, str], str] | None = None,
     ) -> None:
         self.driver = driver
+        self._names = names  # nom choisi dans les réglages (spec 008), sinon celui du pilote
         self._bus = bus
         self._attempts = attempts
         self._delay = retry_delay_s
@@ -42,14 +46,26 @@ class CoverService:
     async def run(self) -> None:
         await self.driver.run(self._on_change)
 
+    def _named(self, state: CoverState) -> CoverState:
+        if self._names is None:
+            return state
+        return replace(state, name=self._names(state.id, state.name))
+
     def _on_change(self, state: CoverState) -> None:
-        self._bus.publish(CoverChanged(self._clock(), state))
+        self._bus.publish(CoverChanged(self._clock(), self._named(state)))
 
     def covers(self) -> list[CoverState]:
-        return self.driver.covers()
+        return [self._named(s) for s in self.driver.covers()]
+
+    def default_name(self, cover_id: str) -> str:
+        """Nom donné par le pilote (configuration du Pi), avant les réglages."""
+        for state in self.driver.covers():
+            if state.id == cover_id:
+                return state.name
+        raise UnknownCoverError(cover_id)
 
     def get(self, cover_id: str) -> CoverState:
-        for state in self.driver.covers():
+        for state in self.covers():
             if state.id == cover_id:
                 return state
         raise UnknownCoverError(cover_id)
@@ -82,7 +98,7 @@ class CoverService:
     async def close_all(self, who: str) -> list[str]:
         """Ferme tous les volets ; renvoie les noms de ceux que le hub n'a pas pris."""
         log.info("Tous les volets : fermeture demandée par %s", who)
-        states = self.driver.covers()
+        states = self.covers()
         results = await asyncio.gather(
             *(self.set_position(s.id, 0, who) for s in states), return_exceptions=True
         )

@@ -339,6 +339,14 @@ Spec : [007](spec/007-volets-pilotage-manuel.md) ; décision : [ADR 0010](adr/00
 
 En cas de panne de Fluzh, les télécommandes pilotent toujours les volets.
 
+## 13. Réglages depuis Fluzh
+
+Spec : [008](spec/008-reglages.md). Depuis la 0.9.0, les réglages d'usage se font dans la page **Réglages** de Fluzh (lien dans l'en-tête), par toute personne autorisée : noms, profils et interrupteurs des volets, horaires, climat, batterie, alertes. Ils sont gardés dans la base (donc dans la sauvegarde de la nuit), avec l'historique des changements.
+
+- Les valeurs `notifications` (`quiet_start`, `quiet_end`, `surplus_min_w`, `startup`) et `velux.volets` de `fluzh.yaml` servent de valeurs de départ ; une fois changées dans la page, la page l'emporte.
+- Restent dans `fluzh.yaml` : adresses autorisées, Cloudflare, onduleur, clés, appairage.
+- Après le déploiement de la 0.9.0 : passer les chambres en profil « chambre » dans la page (REG-11).
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :
