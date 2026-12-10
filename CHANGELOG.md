@@ -4,6 +4,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+### Corrigé
+- Journal : « Notification envoyée » n'apparaît plus quand aucun appareil n'est abonné ; le message indique le nombre d'appareils atteints.
+
+### Technique
+- Actions GitHub mises à jour vers leurs versions sur Node 24 (Node 20 n'est plus maintenu).
+
 ## [0.10.0] - 2026-12-10
 
 ### Ajouté

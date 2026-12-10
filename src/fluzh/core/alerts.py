@@ -375,7 +375,7 @@ class AlertService:
         for n in notifications:
             try:
                 await asyncio.to_thread(self._notifier.send, n)
-                log.info("Notification envoyée : %s", n.title)
+                log.debug("Notification transmise : %s", n.title)
             except Exception:
                 log.exception("Notification « %s » : envoi impossible", n.title)
 
