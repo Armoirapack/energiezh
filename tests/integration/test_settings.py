@@ -71,7 +71,7 @@ def test_lire_et_modifier_par_toute_personne_autorisee(env: Env) -> None:
     keys = {d["key"] for d in body["defs"]}
     assert {"horaires.ouverture_min", "climat.chaleur_seuil", "alertes.calme_debut"} <= keys
     mode = next(d for d in body["defs"] if d["key"] == "volets.mode")
-    assert mode["disabled"] == ["actif"]
+    assert mode["disabled"] == []  # ACT-01 : le mode actif est disponible
     r = env.client.put("/api/settings", json={"climat.chaleur_seuil": 25}, headers=auth(BOB))
     assert r.status_code == 200
     assert r.json()["values"]["climat.chaleur_seuil"] == 25.0

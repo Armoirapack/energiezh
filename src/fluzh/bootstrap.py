@@ -176,7 +176,7 @@ def build_runtime(
         names = (lambda cid, name: settings.cover(cid, name).name) if settings else None
         cover_service = CoverService(covers, bus, names=names)
         if settings is not None:
-            advisor = build_advisor(config, cover_service, settings)
+            advisor = build_advisor(config, cover_service, settings, notifier=push)
     if advisor is not None:
         bus.add_listener(advisor.on_event)
         services.extend([advisor.weather, advisor.calendar, advisor])
@@ -197,6 +197,7 @@ def build_advisor(
     store: AdvisorStore | None = None,
     weather: WeatherProvider | None = None,
     school: SchoolCalendarProvider | None = None,
+    notifier: Notifier | None = None,
 ) -> CoverAdvisor | None:
     """Mode conseil des volets (spec 009) ; ``None``, avec un message, sans coordonnées."""
     if config.location is None:
@@ -224,6 +225,7 @@ def build_advisor(
         store,
         Place(loc.latitude, loc.longitude, config.tz),
         production_source=DEYE if config.deye is not None else None,
+        notifier=notifier,
     )
 
 

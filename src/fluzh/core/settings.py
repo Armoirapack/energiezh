@@ -80,10 +80,13 @@ def catalog(config: AppConfig) -> list[SettingDef]:
             "Mode des automatismes",
             "choice",
             "conseil",
-            options=(("conseil", "Conseil : Fluzh note ce qu'il ferait"), ("actif", "Actif")),
-            disabled=("actif",),
-            help="En mode conseil, Fluzh note dans le journal ce qu'il ferait, "
-            "sans bouger les volets. Le mode actif arrivera en 0.11.0.",
+            options=(
+                ("conseil", "Conseil : Fluzh note ce qu'il ferait"),
+                ("actif", "Actif : les volets « Automatique » bougent seuls"),
+            ),
+            help="En mode conseil, Fluzh note dans le journal ce qu'il ferait, sans bouger "
+            "les volets. En mode actif, seuls les volets dont l'interrupteur « Automatique » "
+            "est allumé bougent seuls ; repasser en conseil arrête tout dans la minute.",
         ),
         SettingDef(
             "horaires.ouverture_min",
@@ -429,6 +432,7 @@ class CoverSettings:
     profile: str = "normal"
     programme: bool = True
     climate: bool = True
+    auto: bool = False  # ACT-01 : bouge seul en mode actif
 
     @property
     def manual(self) -> bool:
@@ -441,6 +445,7 @@ COVER_FIELDS: dict[str, tuple[str, str]] = {
     "profile": ("profil", "profil"),
     "programme": ("programme", "programme"),
     "climate": ("climat", "climat"),
+    "auto": ("automatique", "automatique"),
 }
 
 
@@ -462,7 +467,7 @@ def _check_cover(fld: str, value: Any) -> Json:
             if value not in keys:
                 raise SettingsError(f"Profil : choix possibles : {', '.join(keys)}")
             return str(value)
-        case "programme" | "climate":
+        case "programme" | "climate" | "auto":
             if not isinstance(value, bool):
                 raise SettingsError("Interrupteur : oui ou non attendu")
             return value
@@ -530,7 +535,8 @@ class SettingsService:
             profile = s.get(cover_key(cover_id, "profile"), "normal")
             programme = s.get(cover_key(cover_id, "programme"), True)
             climate = s.get(cover_key(cover_id, "climate"), True)
-        return CoverSettings(str(name), str(profile), bool(programme), bool(climate))
+            auto = s.get(cover_key(cover_id, "auto"), False)
+        return CoverSettings(str(name), str(profile), bool(programme), bool(climate), bool(auto))
 
     def history(self, limit: int = 100) -> list[SettingChange]:
         return self.store.history(limit)
@@ -606,6 +612,7 @@ class SettingsService:
             "profile": "normal",
             "programme": True,
             "climate": True,
+            "auto": False,
         }
         updates: dict[str, tuple[Json, Json]] = {}
         for fld, value in changes.items():

@@ -23,6 +23,7 @@
 
   // Mode conseil (spec 009, CSL-13) : prochaine action prévue et dernière décision.
   const VERBS = { ouvrir: "ouverture", fermer: "fermeture" };
+  const DONE = { ouvrir: "Ouvert", fermer: "Fermé", position: "Réglé" }; // mode actif (spec 012)
   const clock = (iso) => {
     const d = new Date(iso);
     const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -34,10 +35,15 @@
   };
   const adviceText = (c) => {
     const parts = [];
+    const done = c.done;
+    if (done) {
+      const what = DONE[done.action] || done.action;
+      parts.push(`${what} par Fluzh ${clock(done.at)} (${done.reason})`);
+    }
     const a = c.advice;
     if (a && a.action !== "rien") {
       const what = a.action === "position" ? `position ${a.position} %` : a.action;
-      parts.push(`Conseil : ${what} (${a.rule} : ${a.reason})`);
+      parts.push(`${c.active ? "Décision" : "Conseil"} : ${what} (${a.rule} : ${a.reason})`);
     }
     const p = c.planned;
     if (p) parts.push(`Prévu : ${VERBS[p.action] || p.action} ${clock(p.at)} (${p.reason})`);
@@ -47,6 +53,7 @@
   const modeText = (c) => {
     if (c.profile == null) return "";
     const parts = [];
+    if (c.active) parts.push("auto");
     if (c.profile === "chambre") parts.push("chambre");
     if (!c.programme && !c.climate) parts.push("manuel complet");
     else if (!c.programme) parts.push("protection seule");

@@ -47,7 +47,7 @@
       const act = ACTIONS[d.action] || d.action;
       const pos = d.action === "position" ? ` ${d.position} %` : "";
       const rule = RULES[d.rule] ? `${d.rule}, ${RULES[d.rule]}` : d.rule;
-      what = `${d.cover_name} : ${act}${pos} (${rule})${d.applied ? "" : " · conseil"}`;
+      what = `${d.cover_name} : ${act}${pos} (${rule})${d.applied ? " · fait par Fluzh" : " · conseil"}`;
     }
     li.append(el("span", "journal__time", time), el("span", "journal__what", what));
     li.append(el("span", "journal__reason", d.reason));

@@ -4,6 +4,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.13.0] - 2026-12-11
+
+### Ajouté
+- **Volets en mode actif, volet par volet (spec 012)** : le mode « Actif » devient disponible dans la page « Réglages », et chaque volet a un nouvel interrupteur **« Automatique »**, éteint au départ. En mode actif, seuls les volets automatiques s'ouvrent et se ferment seuls, avec exactement les décisions du mode conseil ; les autres restent en conseil. Repasser en « Conseil » arrête tout dans la minute.
+- Les mouvements commandés par Fluzh ne sont pas pris pour des mouvements à la main ; un mouvement à la main garde la priorité (programme suspendu jusqu'à la prochaine heure prévue).
+- Hub qui ne répond pas : note dans le journal, alerte sur les téléphones (au plus une par volet et par heure), 3 nouvelles tentatives puis abandon jusqu'à la décision suivante.
+- Accueil : mention « auto » et dernière action faite par Fluzh (« Ouvert par Fluzh à 8 h 55 ») ; le journal distingue « fait par Fluzh » et « conseil ».
+
+### Modifié
+- Feuille de route : pluie dans l'heure de Météo-France (spec 011) en pause, prévue en 0.14.0 ; prévision de la consommation renumérotée spec 013 (0.15.0).
+
 ## [0.12.0] - 2026-12-10
 
 ### Ajouté

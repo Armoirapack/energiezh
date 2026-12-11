@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from fluzh.core.calendar import SchoolCalendar
-from fluzh.core.covers import CoverService
+from fluzh.core.covers import CoverService, UnknownCoverError
 from fluzh.core.rules import (
     Action,
     CoverInput,
@@ -44,6 +44,7 @@ from fluzh.domain.clock import Clock, utcnow
 from fluzh.domain.cover import CoverChanged
 from fluzh.domain.events import Event
 from fluzh.domain.measurement import Measurement
+from fluzh.domain.notification import Notification, Priority
 from fluzh.domain.school import Holiday
 from fluzh.domain.weather import (
     DailyWeather,
@@ -53,6 +54,8 @@ from fluzh.domain.weather import (
     WeatherSlot,
 )
 from fluzh.ports.advisor import AdvisorStore, DecisionRecord
+from fluzh.ports.cover import CoverUnavailableError
+from fluzh.ports.notifier import Notifier
 from fluzh.ports.weather import SchoolCalendarProvider, Sensors, WeatherProvider
 
 log = logging.getLogger(__name__)
@@ -259,6 +262,30 @@ class PanelSunshine:
 # ---- conseil ---------------------------------------------------------------------
 
 
+# ---- mode actif (spec 012) -------------------------------------------------------
+
+OWN_MOVE_WINDOW = timedelta(minutes=5)  # ACT-04
+MAX_RETRIES = 3  # ACT-05 : nouvelles tentatives après un refus du hub
+ALERT_EVERY = timedelta(hours=1)  # ACT-05 : une alerte par volet et par heure au plus
+FLUZH = "Fluzh"
+
+
+@dataclass(slots=True)
+class _Todo:
+    """Commande à envoyer pour un volet automatique."""
+
+    decision: Decision
+    failures: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Done:
+    """Dernière action faite par Fluzh sur un volet (ACT-08)."""
+
+    at: datetime
+    decision: Decision
+
+
 @dataclass(frozen=True, slots=True)
 class Advice:
     """Ce que montre la page pour un volet (CSL-13)."""
@@ -266,6 +293,7 @@ class Advice:
     decision: Decision | None
     since: datetime | None  # depuis quand cette décision tient
     planned: Planned | None
+    done: Done | None = None  # dernière action faite par Fluzh (mode actif)
 
 
 class CoverAdvisor:
@@ -287,6 +315,7 @@ class CoverAdvisor:
         interval_s: float = 60.0,
         startup_wait_s: float = 30.0,
         production_source: str | None = None,
+        notifier: Notifier | None = None,
     ) -> None:
         self._covers = covers
         self._settings = settings
@@ -310,6 +339,16 @@ class CoverAdvisor:
         self._seen: dict[str, tuple[int | None, int | None]] = {}  # position, cible
         self._last_sensor_rain: datetime | None = None
         self.note = ""
+        # Mode actif (spec 012)
+        self._notifier = notifier
+        self._todo: dict[str, _Todo] = {}
+        self._expected: dict[str, tuple[int, datetime]] = {}  # cible commandée, quand
+        self._eligible: set[str] = set()
+        self._alerted: dict[str, datetime] = {}
+        self._done: dict[str, Done] = {}
+        # ACT-07 : au premier passage après un démarrage, Fluzh a oublié les mouvements
+        # faits à la main ; il observe sans commander.
+        self._baseline = False
 
     # -- mouvements à la main (T1) --------------------------------------------------
 
@@ -327,6 +366,11 @@ class CoverAdvisor:
             return
         if c.target == prev[1]:
             return
+        expected = self._expected.pop(c.id, None)
+        if expected is not None:
+            target, at = expected
+            if c.target == target and event.ts - at <= OWN_MOVE_WINDOW:
+                return  # ACT-04 : c'est la commande de Fluzh, pas une main
         s = RuleSettings.from_values(self._settings.values())
         mem = self._memory.get(c.id, CoverMemory())
         self._memory[c.id] = manual_move(mem, event.ts, prev[0], c.target, s)
@@ -413,6 +457,7 @@ class CoverAdvisor:
         if "vacances" in s.no_school and not cal.knows(today):
             notes.append("calendrier scolaire inconnu : jour compté sans école (T4)")
         self._note(now, " ; ".join(notes), "info")
+        active = self._settings.get("volets.mode") == "actif"
 
         for cover in self._covers.covers():
             self._seen.setdefault(cover.id, (cover.position, cover.target))
@@ -433,11 +478,23 @@ class CoverAdvisor:
             )
             mem = settle(mem, decision)
             previous = self._last.get(cover.id)
-            if not decision.same(previous):
+            eligible = active and cs.auto
+            newly = eligible and cover.id not in self._eligible
+            if eligible:
+                self._eligible.add(cover.id)
+            else:
+                self._eligible.discard(cover.id)
+                self._todo.pop(cover.id, None)  # ACT-06
+            changed = not decision.same(previous)
+            if eligible and decision.moves and (changed or newly) and self._baseline:
+                self._todo[cover.id] = _Todo(decision)  # ACT-02, allumage (ACT-09 f)
+            elif eligible and changed:
+                self._todo.pop(cover.id, None)
+            if changed:
                 self._since[cover.id] = now
                 if decision.moves:
                     mem = count_move(mem, today)
-                if decision.action is not Action.NONE:
+                if decision.action is not Action.NONE and not (eligible and decision.moves):
                     log.info(
                         "Conseil, volet « %s » : %s (%s : %s)",
                         cover.name,
@@ -461,10 +518,86 @@ class CoverAdvisor:
             self._memory[cover.id] = mem
             self._planned[cover.id] = next_planned(now, sched, tomorrow) if cs.programme else None
 
+        self._baseline = True
+
     def advice(self, cover_id: str) -> Advice:
         return Advice(
-            self._last.get(cover_id), self._since.get(cover_id), self._planned.get(cover_id)
+            self._last.get(cover_id),
+            self._since.get(cover_id),
+            self._planned.get(cover_id),
+            self._done.get(cover_id),
         )
+
+    def active(self, cover_id: str) -> bool:
+        """Le volet bouge seul en ce moment (mode actif et volet automatique)."""
+        return cover_id in self._eligible
+
+    # -- mode actif : envoi des commandes (spec 012) -------------------------------------
+
+    async def apply(self) -> None:
+        """Envoie au hub les décisions des volets automatiques (ACT-02, ACT-05)."""
+        for cover_id, todo in list(self._todo.items()):
+            try:
+                state = self._covers.get(cover_id)
+            except UnknownCoverError:
+                del self._todo[cover_id]
+                continue
+            d = todo.decision
+            if not state.available or d.position is None:
+                continue  # la décision attend que le volet réponde (ACT-07)
+            now = self._clock()
+            self._expected[cover_id] = (d.position, now)
+            try:
+                await self._covers.set_position(cover_id, d.position, f"{FLUZH} ({d.rule})")
+            except CoverUnavailableError as exc:
+                self._expected.pop(cover_id, None)
+                await self._failed(cover_id, state.name, todo, str(exc))
+                continue
+            del self._todo[cover_id]
+            self._done[cover_id] = Done(now, d)
+            log.info(
+                "Fluzh, volet « %s » : %s (%s : %s)", state.name, d.action.value, d.rule, d.reason
+            )
+            self._record(
+                DecisionRecord(
+                    now, cover_id, state.name, d.rule, d.action.value, d.position, d.reason, True
+                )
+            )
+
+    async def _failed(self, cover_id: str, name: str, todo: _Todo, error: str) -> None:
+        """ACT-05 : journal, nouvelle tentative à la minute suivante, alerte."""
+        now = self._clock()
+        todo.failures += 1
+        d = todo.decision
+
+        def note(reason: str) -> None:
+            self._record(
+                DecisionRecord(
+                    now, cover_id, name, d.rule, d.action.value, d.position, reason, False
+                )
+            )
+
+        if todo.failures == 1:
+            note(f"{d.reason} ; commande refusée par le hub, nouvel essai dans une minute")
+        if todo.failures > MAX_RETRIES:
+            del self._todo[cover_id]
+            log.warning("Volet « %s » : commande abandonnée après %d refus", name, todo.failures)
+            note(f"{d.reason} ; commande abandonnée : le hub l'a refusée {todo.failures} fois")
+        last = self._alerted.get(cover_id)
+        if self._notifier is None or (last is not None and now - last < ALERT_EVERY):
+            return
+        self._alerted[cover_id] = now
+        verb = {"ouvrir": "s'ouvrir", "fermer": "se fermer"}.get(d.action.value, "bouger")
+        alert = Notification(
+            f"Volet « {name} » : pas de réponse",
+            f"Il devait {verb} ({d.reason}), mais le hub n'a pas pris la commande ({error}).",
+            Priority.HIGH,
+            ("warning",),
+        )
+        try:
+            await asyncio.to_thread(self._notifier.send, alert)
+        except Exception:
+            log.exception("Alerte du volet « %s » : envoi impossible", name)
 
     def journal(
         self, start: datetime, end: datetime, cover_id: str | None = None
@@ -494,6 +627,7 @@ class CoverAdvisor:
         while True:
             try:
                 self.tick()
+                await self.apply()
             except Exception:
                 log.exception("Conseil des volets : évaluation impossible")
             await asyncio.sleep(self._interval)

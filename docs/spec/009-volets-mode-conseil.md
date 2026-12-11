@@ -8,7 +8,7 @@ Deuxième partie de l'étape V3 de l'[étude Velux](../etudes/velux.md#8-découp
 
 ## Objectif
 
-Fluzh **décide, pour chaque volet, ce qu'il ferait** (ouvrir, fermer, ne rien faire), à partir de la météo, de la position du soleil, du calendrier et des réglages. **Il ne bouge aucun volet** : il note chaque décision et sa raison dans un journal visible dans Fluzh. Pendant une à deux semaines, on compare ces décisions à ce qu'on aurait voulu, et on ajuste les réglages. Le mode actif (V4, 0.11.0) appliquera ensuite les mêmes décisions.
+Fluzh **décide, pour chaque volet, ce qu'il ferait** (ouvrir, fermer, ne rien faire), à partir de la météo, de la position du soleil, du calendrier et des réglages. **Il ne bouge aucun volet** : il note chaque décision et sa raison dans un journal visible dans Fluzh. Pendant une à deux semaines, on compare ces décisions à ce qu'on aurait voulu, et on ajuste les réglages. Le mode actif ([spec 012](012-volets-mode-actif.md), 0.13.0) applique ensuite les mêmes décisions, volet par volet.
 
 ## Parcours
 
@@ -79,6 +79,6 @@ Tous les autres réglages se font dans la page « Réglages » (spec 008).
 
 ## Hors périmètre
 
-- Commander les volets (V4, 0.11.0).
+- Commander les volets : [spec 012](012-volets-mode-actif.md), 0.13.0.
 - Les capteurs réels (premier capteur : après accord d'achat).
 - Les prévisions de production et de consommation (étape 9), qui réutiliseront la météo.

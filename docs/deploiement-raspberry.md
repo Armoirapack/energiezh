@@ -373,6 +373,18 @@ Spec : [010](spec/010-previsions-production-et-euros.md). Rien à installer : il
 
 Fluzh envoie à Open-Meteo, une fois par heure, les coordonnées arrondies à 0,01°, l'inclinaison et l'orientation des panneaux ; rien d'autre ne sort. Les tarifs restent dans la base du Pi.
 
+## 16. Volets en mode actif, volet par volet
+
+Spec : [012](spec/012-volets-mode-actif.md). Rien à changer dans `fluzh.yaml`.
+
+1. Page « Réglages », groupe « Volets » : choisir **« Actif »** pour le mode des automatismes. Tant qu'aucun volet n'est « Automatique », rien ne bouge.
+2. Dans la liste des volets de la même page, allumer **« Automatique »** pour les volets sans enjeu d'abord (salle vidéo, palier, dressing). La décision du moment s'applique dans la minute : un volet allumé en plein jour s'ouvre.
+3. Vérifier sur l'accueil la mention « auto », puis le lendemain le journal des volets (« fait par Fluzh »).
+4. Après une semaine sans surprise, ajouter le bureau, puis les chambres (ACT-10).
+5. En cas de doute : remettre le mode sur « Conseil » ; plus aucun volet ne bouge seul dès la minute suivante.
+
+Si les alertes sont activées sur un téléphone, un volet qui ne répond pas déclenche une notification.
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :
