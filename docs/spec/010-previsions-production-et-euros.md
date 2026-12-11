@@ -6,7 +6,7 @@
 
 Première partie de l'étape 9 de la [feuille de route](000-vision.md#feuille-de-route), étapes E1 et E2 de l'[étude des prévisions](../etudes/previsions-et-simulations.md#10-découpage-proposé). Prérequis : [spec 002](002-historique.md) (historique), [spec 008](008-reglages.md) (réglages), [spec 009](009-volets-mode-conseil.md) (coordonnées de la maison, météo Open-Meteo).
 
-La suite, la **prévision de la consommation et les conseils** (étapes E3 et E4), fera l'objet de la spec 011 (0.13.0). Elle demande la mesure de l'injection (Linky « producteur », demandé à Enedis) et 3 à 4 semaines d'historique propre.
+La suite, la **prévision de la consommation et les conseils** (étapes E3 et E4), fera l'objet de la spec 013 (0.15.0). Elle demande la mesure de l'injection (Linky « producteur », demandé à Enedis) et 3 à 4 semaines d'historique propre.
 
 ## Objectif
 
@@ -93,6 +93,6 @@ La page « Prévisions » montre aussi la production de chaque panneau sur la jo
 
 ## Hors périmètre
 
-- Prévision de la consommation, conseils la veille et à J+2 ou J+3 (spec 011, 0.13.0).
+- Prévision de la consommation, conseils la veille et à J+2 ou J+3 (spec 013, 0.15.0).
 - Simulation d'une extension à 6 panneaux (étude à part, quand l'injection sera mesurée).
 - Tarifs heures pleines et heures creuses, ou Tempo (la maison est en option Base).

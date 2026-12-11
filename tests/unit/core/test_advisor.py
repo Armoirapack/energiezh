@@ -31,6 +31,7 @@ from fluzh.core.settings import SettingsService, catalog
 from fluzh.domain import metrics as m
 from fluzh.domain.cover import CoverChanged, CoverState
 from fluzh.domain.measurement import Measurement, Unit
+from fluzh.domain.notification import Notification
 from fluzh.domain.school import Holiday
 from fluzh.domain.weather import (
     DailyWeather,
@@ -473,3 +474,158 @@ def test_le_plein_soleil_se_juge_sur_le_panneau_le_plus_productif() -> None:
     later = now + timedelta(minutes=30)
     env.bus.publish(Measurement(later, "deye", m.POWER_AC, 700.0, Unit.WATT))
     assert env.advisor.panels.average(later) == 700.0
+
+
+# ---- mode actif (spec 012) --------------------------------------------------------
+
+SCHOOL_DAY = date(2026, 12, 8)  # mardi, jour d'école
+
+
+class FakeNotifier:
+    def __init__(self) -> None:
+        self.sent: list[Notification] = []
+
+    def send(self, n: Notification) -> None:
+        self.sent.append(n)
+
+
+def active_env(*auto: str, mode: str = "actif") -> Env:
+    env = Env(datetime.combine(SCHOOL_DAY, datetime.min.time(), TZ).astimezone(UTC))
+    env.sim._on_change = env.covers._on_change
+    env.settings.update({"volets.mode": mode}, "a@b.fr")
+    for cid in auto:
+        env.settings.update_cover(cid, {"auto": True}, "a@b.fr", cid)
+    return env
+
+
+def minute(env: Env, hh: int, mm: int = 0) -> None:
+    """Une minute de Fluzh : décision, commandes, puis les volets avancent."""
+    env.at(hh, mm)
+    env.advisor.tick()
+    asyncio.run(env.advisor.apply())
+    env.sim.step(60)
+
+
+def position(env: Env, cover_id: str) -> int | None:
+    return env.covers.get(cover_id).position
+
+
+@pytest.mark.spec("ACT-02")
+@pytest.mark.spec("ACT-03")
+@pytest.mark.spec("ACT-04")
+@pytest.mark.spec("ACT-09")
+def test_a_b_volet_automatique_ouvert_au_lever_et_ferme_le_soir() -> None:
+    env = active_env("SIM-2")
+    minute(env, 7)
+    assert position(env, "SIM-2") == 0
+    minute(env, 9, 30)
+    assert position(env, "SIM-2") == 100  # (a) ouvert par Fluzh
+    assert position(env, "SIM-1") == 0  # (b) pas automatique : rien
+    minute(env, 9, 31)
+    minute(env, 18)
+    assert position(env, "SIM-2") == 0
+    records = env.journal()
+    bureau = [(r.rule, r.action, r.applied) for r in records if r.cover_id == "SIM-2"]
+    assert bureau == [("P1", "ouvrir", True), ("P3", "fermer", True)]  # aucun « main »
+    chambre = [(r.rule, r.applied) for r in records if r.cover_id == "SIM-1"]
+    assert chambre == [("P1", False)]  # resté fermé : rien à fermer le soir
+    assert env.advisor.active("SIM-2")
+    assert not env.advisor.active("SIM-1")
+    done = env.advisor.advice("SIM-2").done
+    assert done is not None
+    assert done.decision.rule == "P3"
+
+
+@pytest.mark.spec("ACT-02")
+@pytest.mark.spec("ACT-09")
+def test_c_mode_conseil_aucune_commande() -> None:
+    env = active_env("SIM-1", "SIM-2", mode="conseil")
+    minute(env, 9, 30)
+    assert position(env, "SIM-1") == 0
+    assert position(env, "SIM-2") == 0
+    assert not env.advisor.active("SIM-2")
+    assert all(not r.applied for r in env.journal())
+
+
+@pytest.mark.spec("ACT-04")
+@pytest.mark.spec("ACT-09")
+def test_d_ouvert_a_la_main_le_soir_programme_suspendu() -> None:
+    env = active_env("SIM-2")
+    minute(env, 9, 30)
+    minute(env, 18)
+    assert position(env, "SIM-2") == 0
+    env.at(22)
+    move(env, "SIM-2", 100)
+    for hh in (22, 23):
+        for mm in (1, 30):
+            minute(env, hh, mm)
+    assert position(env, "SIM-2") == 100
+    assert env.journal()[-1].rule == "T1"
+
+
+@pytest.mark.spec("ACT-05")
+@pytest.mark.spec("ACT-09")
+def test_e_hub_qui_refuse_journal_alerte_et_abandon() -> None:
+    env = active_env("SIM-2")
+    notifier = FakeNotifier()
+    env.advisor._notifier = notifier
+    minute(env, 7)
+    env.sim.fail_next(1000)
+    for mm in range(30, 40):
+        minute(env, 9, mm)
+    assert position(env, "SIM-2") == 0
+    reasons = [r.reason for r in env.journal() if r.cover_id == "SIM-2"]
+    assert len(reasons) == 2
+    assert "refusée par le hub" in reasons[0]
+    assert "abandonnée" in reasons[1]
+    assert len(notifier.sent) == 1  # une alerte par heure au plus
+    assert "Bureau" in notifier.sent[0].title
+    assert 1000 - env.sim._failures == 4 * 3  # 1 + 3 tentatives, 3 essais chacune
+
+
+@pytest.mark.spec("ACT-07")
+def test_volet_injoignable_la_decision_attend() -> None:
+    env = active_env("SIM-2")
+    state = env.sim._states["SIM-2"]
+    minute(env, 7)
+    env.sim._states["SIM-2"] = replace(state, available=False)
+    minute(env, 9, 30)
+    assert env.sim._states["SIM-2"].target == 0  # aucune commande
+    env.sim._states["SIM-2"] = replace(state, available=True)
+    minute(env, 9, 31)
+    assert position(env, "SIM-2") == 100
+
+
+@pytest.mark.spec("ACT-09")
+def test_f_allumage_en_cours_de_journee() -> None:
+    env = active_env()
+    minute(env, 14)
+    assert position(env, "SIM-2") == 0
+    env.settings.update_cover("SIM-2", {"auto": True}, "a@b.fr", "Bureau")
+    minute(env, 14, 1)
+    assert position(env, "SIM-2") == 100
+
+
+@pytest.mark.spec("ACT-06")
+@pytest.mark.spec("ACT-09")
+def test_g_retour_en_conseil_plus_rien() -> None:
+    env = active_env("SIM-2")
+    minute(env, 7)
+    minute(env, 9, 30)
+    assert position(env, "SIM-2") == 100
+    env.settings.update({"volets.mode": "conseil"}, "a@b.fr")
+    minute(env, 18)
+    assert position(env, "SIM-2") == 100
+    assert not env.advisor.active("SIM-2")
+
+
+@pytest.mark.spec("ACT-07")
+def test_aucune_commande_au_premier_passage_apres_un_demarrage() -> None:
+    env = active_env("SIM-2")
+    minute(env, 14)  # Fluzh vient de démarrer : il a oublié les mouvements à la main
+    assert position(env, "SIM-2") == 0
+    minute(env, 14, 1)
+    assert position(env, "SIM-2") == 0  # la décision n'a pas changé : il attend
+    minute(env, 18)
+    minute(env, 18, 1)
+    assert position(env, "SIM-2") == 0

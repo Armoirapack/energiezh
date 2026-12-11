@@ -257,11 +257,13 @@
     };
     const prog = toggle("Programme", c.programme);
     const clim = toggle("Climat", c.climate);
+    const auto = toggle("Automatique", c.auto);
+    auto.l.title = "En mode actif, ce volet bouge seul ; la décision du moment s'applique dans la minute.";
     const mode = el("span", "pill pill--muted");
     const state = el("span", "settings__status");
     const paint = (cv) => {
       const manual = !cv.programme && !cv.climate;
-      mode.textContent = manual ? "manuel complet" : cv.programme && cv.climate ? "automatique" : cv.programme ? "horaires seuls" : "protection seule";
+      mode.textContent = manual ? "manuel complet" : cv.programme && cv.climate ? "programme et climat" : cv.programme ? "horaires seuls" : "protection seule";
       mode.className = `pill ${manual ? "pill--warn" : "pill--muted"}`;
     };
     paint(c);
@@ -279,16 +281,19 @@
       profile.value = c.profile;
       prog.i.checked = c.programme;
       clim.i.checked = c.climate;
+      auto.i.checked = c.auto;
       paint(c);
     }
     name.addEventListener("change", () => save({ name: name.value }));
     profile.addEventListener("change", () => save({ profile: profile.value }));
     prog.i.addEventListener("change", () => save({ programme: prog.i.checked }));
     clim.i.addEventListener("change", () => save({ climate: clim.i.checked }));
+    auto.i.addEventListener("change", () => save({ auto: auto.i.checked }));
 
     const controls = el("div", "setting__controls");
-    controls.append(profile, prog.l, clim.l, mode, state);
-    li.append(name, controls);
+    controls.append(profile, prog.l, clim.l, auto.l, mode, state);
+    const hint = el("p", "setting__help", "Automatique : en mode actif, ce volet bouge seul, et la décision du moment s'applique dans la minute.");
+    li.append(name, controls, hint);
     return li;
   }
 

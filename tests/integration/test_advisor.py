@@ -105,3 +105,33 @@ def test_page_du_journal_et_authentification() -> None:
     assert "Journal des volets" in page.text
     assert c.get("/static/journal.js", headers=AUTH).status_code == 200
     assert 'href="/volets/journal"' in c.get("/", headers=AUTH).text
+
+
+@pytest.mark.spec("ACT-01")
+@pytest.mark.spec("ACT-08")
+def test_mode_actif_interrupteur_et_accueil() -> None:
+    c, advisor = client()
+    assert advisor is not None
+    r = c.put(
+        "/api/settings",
+        json={"volets.mode": "actif"},
+        headers={**AUTH, "Origin": "http://testserver"},
+    )
+    assert r.status_code == 200
+    r = c.put(
+        "/api/covers/SIM-1/settings",
+        json={"auto": True},
+        headers={**AUTH, "Origin": "http://testserver"},
+    )
+    assert r.status_code == 200
+    assert r.json()["auto"] is True
+    advisor.tick()
+    asyncio.run(advisor.apply())
+    first, second = c.get("/api/covers", headers=AUTH).json()
+    assert first["active"] is True
+    assert first["done"]["action"] == "ouvrir"
+    assert first["done"]["rule"] == "P1"
+    assert second["active"] is False
+    assert second["done"] is None
+    history = c.get("/api/settings/history", headers=AUTH).json()
+    assert history[0]["label"] == "Volet « Bureau » : automatique"

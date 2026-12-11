@@ -123,6 +123,13 @@ class PlannedOut(BaseModel):
     reason: str
 
 
+class DoneOut(BaseModel):
+    at: datetime
+    rule: str
+    action: str
+    reason: str
+
+
 class CoverOut(BaseModel):
     """Un volet (VLX-01). Position : 0 = fermé, 100 = ouvert ; ``null`` = inconnue."""
 
@@ -136,15 +143,23 @@ class CoverOut(BaseModel):
     profile: str | None = None
     programme: bool | None = None
     climate: bool | None = None
+    auto: bool | None = None  # interrupteur « Automatique » (ACT-01)
+    active: bool = False  # bouge seul en ce moment : mode actif et volet automatique
+    done: DoneOut | None = None  # dernière action faite par Fluzh (ACT-08)
     # Mode conseil (CSL-13) ; null sans mode conseil
     advice: AdviceOut | None = None
     planned: PlannedOut | None = None
 
     @classmethod
     def from_state(
-        cls, s: CoverState, cs: CoverSettings | None = None, advice: Advice | None = None
+        cls,
+        s: CoverState,
+        cs: CoverSettings | None = None,
+        advice: Advice | None = None,
+        active: bool = False,
     ) -> "CoverOut":
         d = advice.decision if advice else None
+        done = advice.done if advice else None
         p = advice.planned if advice else None
         return cls(
             id=s.id,
@@ -156,6 +171,18 @@ class CoverOut(BaseModel):
             profile=cs.profile if cs else None,
             programme=cs.programme if cs else None,
             climate=cs.climate if cs else None,
+            auto=cs.auto if cs else None,
+            active=active,
+            done=(
+                DoneOut(
+                    at=done.at,
+                    rule=done.decision.rule,
+                    action=done.decision.action.value,
+                    reason=done.decision.reason,
+                )
+                if done
+                else None
+            ),
             advice=(
                 AdviceOut(
                     rule=d.rule,
@@ -201,6 +228,7 @@ class CoverSettingsIn(BaseModel):
     profile: str | None = None
     programme: bool | None = None
     climate: bool | None = None
+    auto: bool | None = None
 
 
 class SettingDefOut(BaseModel):
@@ -444,8 +472,10 @@ def create_app(
         cs = None
         if settings is not None and runtime.covers is not None:
             cs = settings.cover(state.id, runtime.covers.default_name(state.id))
-        advice = runtime.advisor.advice(state.id) if runtime.advisor is not None else None
-        return CoverOut.from_state(state, cs, advice)
+        advisor = runtime.advisor
+        advice = advisor.advice(state.id) if advisor is not None else None
+        active = advisor is not None and advisor.active(state.id)
+        return CoverOut.from_state(state, cs, advice, active)
 
     def covers_out() -> list[CoverOut] | None:
         if runtime.covers is None:

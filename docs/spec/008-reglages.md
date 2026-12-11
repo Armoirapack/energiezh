@@ -39,7 +39,7 @@ Au déploiement de la 0.9.0, on passe les chambres de Gaspar et de Selma en prof
 
 | Rubrique | Réglage | Bornes | Défaut |
 |---|---|---|---|
-| Volets | Mode | conseil (actif en 0.11.0) | conseil |
+| Volets | Mode | conseil ou actif (actif en 0.13.0, [spec 012](012-volets-mode-actif.md)) | conseil |
 | Horaires | Heure minimale d'ouverture le matin (P1) | 5 h 00 – 11 h 00 | 7 h 30 |
 | Horaires | Ouverture des chambres les jours sans école (P2) | 7 h 00 – 15 h 00 | 12 h 00 |
 | Horaires | Jours sans école pour le profil chambre (P2) | week-end, jours fériés, vacances zone B (cases à cocher) | les trois |

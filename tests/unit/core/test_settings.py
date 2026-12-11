@@ -60,7 +60,7 @@ def test_valeurs_de_depart_venues_du_fichier() -> None:
         ("climat.chaleur_seuil", True, "nombre attendu"),
         ("horaires.decalage_fermeture", 7.5, "entier"),
         ("alertes.demarrage", "oui", "oui ou non"),
-        ("volets.mode", "actif", "choix possibles : conseil"),
+        ("volets.mode", "automatique", "choix possibles : conseil, actif"),
         ("horaires.jours_sans_ecole", ["dimanche"], "choix possibles"),
         ("inconnu", 1, "Réglage inconnu"),
     ],

@@ -58,6 +58,9 @@ def test_liste_des_volets(env: Env) -> None:
         "profile": None,
         "programme": None,
         "climate": None,
+        "auto": None,
+        "active": False,
+        "done": None,
         "advice": None,
         "planned": None,
     }
