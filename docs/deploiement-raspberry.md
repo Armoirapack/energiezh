@@ -385,6 +385,22 @@ Spec : [012](spec/012-volets-mode-actif.md). Rien à changer dans `fluzh.yaml`.
 
 Si les alertes sont activées sur un téléphone, un volet qui ne répond pas déclenche une notification.
 
+## 17. Pluie dans l'heure (Météo-France)
+
+Spec : [011](spec/011-pluie-dans-l-heure.md). Rien à changer dans `fluzh.yaml` ; il faut seulement la clé du portail des API de Météo-France, un **secret** qui ne va ni dans le dépôt ni dans `fluzh.yaml`.
+
+1. Sur [portail-api.meteofrance.fr](https://portail-api.meteofrance.fr), créer un compte gratuit, puis ouvrir l'API **« AROME Prévision Immédiate Agrégée Fusionnée (PIAF) »** (catégorie « Prévisions ») et cliquer sur « Utiliser ».
+2. Choisir **« API Key »**, la durée de validité la plus longue (3 ans), puis « Générer Token ». Copier la clé sans la coller ailleurs.
+3. Sur le Pi, la ranger dans le dossier des données, lisible par Fluzh seul ; rien ne s'affiche pendant le collage, c'est voulu :
+   ```
+   (umask 077; printf 'Collez la clé puis Entrée : '; read -rs K; printf '%s' "$K" > ~/fluzh/data/meteofrance.key; echo; wc -c < ~/fluzh/data/meteofrance.key)
+   ```
+   Le nombre affiché est la longueur de la clé (environ 1 500 caractères).
+4. Redémarrer Fluzh (`docker compose restart fluzh` dans `~/fluzh`, ou un déploiement). Le journal indique « Pluie dans l'heure : clé Météo-France lue, valable jusqu'au … ».
+5. Vérifier sur l'accueil la ligne « pluie dans l'heure » avec la mention « radar Météo-France », dans les 5 minutes.
+
+Sans clé, Fluzh continue avec la prévision Open-Meteo au quart d'heure. Un mois avant l'expiration de la clé, l'accueil rappelle de la renouveler : refaire les étapes 2 à 4.
+
 ## Annexe : clé USB TIC (au lieu du PiTInfo)
 
 Le port s'appelle `/dev/ttyUSB0`. Pour lui donner un nom stable, créer `/etc/udev/rules.d/99-tic.rules` (relever les identifiants avec `udevadm info -a /dev/ttyUSB0`) :

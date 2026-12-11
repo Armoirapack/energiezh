@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gmlcov:ReferenceableGridCoverage xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+    xmlns:xlink='http://www.w3.org/1999/xlink'
+    xmlns:gml='http://www.opengis.net/gml/3.2'
+    xmlns='http://www.opengis.net/gml/3.2'
+    xmlns:swe='http://www.opengis.net/swe/2.0'
+    xmlns:gmlcov='http://www.opengis.net/gmlcov/1.0'
+    xmlns:om='http://www.opengis.net/om/2.0'
+    xsi:schemaLocation='
+    http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd
+    http://www.opengis.net/swe/2.0 http://schemas.opengis.net/sweCommon/2.0/swe.xsd
+    http://www.opengis.net/gmlcov/1.0 http://schemas.opengis.net/gmlcov/1.0/gmlcovAll.xsd
+    http://www.opengis.net/om/2.0 http://schemas.opengis.net/om/2.0/observation.xsd'
+    gml:id="PRECIP__GROUND___2026-12-11T14.50.00Z_PT5M">
+    <domainSet>
+        <Point gml:id="GridPoint1" srsName="CRS:84" >
+            <pos>-1.56 43.48</pos>
+        </Point>
+    </domainSet>
+    <gml:rangeSet>
+        <gml:DataBlock>
+            <gml:rangeParameters/>
+            <gml:tupleList>
+                0.07000732421875
+            </gml:tupleList>
+        </gml:DataBlock>
+    </gml:rangeSet>
+    <gmlcov:rangeType>
+        <swe:DataRecord>
+            
+            <swe:field name="PRECIP__GROUND"/>
+            
+        </swe:DataRecord>
+    </gmlcov:rangeType>
+    <gmlcov:metadata>
+        <gmlcov:Extension>
+            <om:NamedValue>
+                <om:name xlink:title="time" />
+                <om:value>2026-12-11T15:00:00Z</om:value>
+            </om:NamedValue>
+            
+        </gmlcov:Extension>
+    </gmlcov:metadata>
+</gmlcov:ReferenceableGridCoverage>

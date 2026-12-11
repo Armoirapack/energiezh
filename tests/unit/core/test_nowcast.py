@@ -110,6 +110,7 @@ class FakePiaf:
         self.calls: list[tuple[float, float]] = []
         self.fail = False
         self.rain: dict[tuple[int, int], float] = {}
+        self.expires: datetime | None = None
 
     async def fetch(self, latitude: float, longitude: float) -> RainNowcast:
         self.calls.append((latitude, longitude))

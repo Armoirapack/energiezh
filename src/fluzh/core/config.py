@@ -140,6 +140,13 @@ class LocationConfig(_Strict):
     longitude: float = Field(ge=-180, le=180)
 
 
+class MeteoFranceConfig(_Strict):
+    """Pluie dans l'heure (spec 011). La clé est un secret, rangée dans un fichier à part,
+    jamais dans fluzh.yaml (PLU-01)."""
+
+    key_file: Path | None = None  # défaut : meteofrance.key à côté de la base
+
+
 class AppConfig(_Strict):
     log_level: LogLevel = "INFO"
     timezone: str = "Europe/Paris"
@@ -151,6 +158,7 @@ class AppConfig(_Strict):
     deye: DeyeConfig | None = None
     velux: VeluxConfig | None = None
     location: LocationConfig | None = None  # sans coordonnées : pas de mode conseil
+    meteofrance: MeteoFranceConfig = MeteoFranceConfig()
 
     @field_validator("timezone")
     @classmethod

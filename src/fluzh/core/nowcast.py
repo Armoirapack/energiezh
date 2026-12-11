@@ -30,6 +30,7 @@ INTERVAL = timedelta(minutes=5)  # PLU-02
 BACKOFF_MAX = timedelta(minutes=30)
 HISTORY = timedelta(hours=3)  # pas passés gardés en mémoire (réouverture après la pluie)
 HORIZON = timedelta(hours=1)
+RENEW_NOTICE = timedelta(days=30)  # PLU-10
 CACHE_KEY = "pluie"
 SOURCE_PIAF = "Météo-France"
 SOURCE_OPEN_METEO = "Open-Meteo"
@@ -69,8 +70,10 @@ class RainNowcastService:
         *,
         clock: Clock = utcnow,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        expires: datetime | None = None,
     ) -> None:
         self._provider = provider
+        self.expires = expires  # fin de validité de la clé Météo-France (PLU-10)
         self._store = store
         # PLU-08 : coordonnées arrondies à 0,01°, la résolution de la grille PIAF
         self._lat = round(latitude, 2)
@@ -94,6 +97,12 @@ class RainNowcastService:
         oldest = n.run - HISTORY
         for t in [t for t in self._steps if t < oldest]:
             del self._steps[t]
+
+    def renew_by(self, now: datetime) -> datetime | None:
+        """Date limite de renouvellement de la clé, à partir de 30 jours avant (PLU-10)."""
+        if self.expires is not None and self.expires - now <= RENEW_NOTICE:
+            return self.expires
+        return None
 
     def current(self, now: datetime) -> RainNowcast | None:
         """Prévision à jour (moins de 20 minutes), complétée des pas déjà passés ; sinon

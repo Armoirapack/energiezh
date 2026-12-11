@@ -188,3 +188,16 @@ def test_radar_perime_repli_sur_open_meteo_note_au_journal() -> None:
     assert "pluie dans l'heure Météo-France depuis 15 h 00 : pluie d'après Open-Meteo" in (
         advisor.note
     )
+
+
+@pytest.mark.spec("PLU-10")
+def test_rappel_de_renouvellement_de_la_cle() -> None:
+    c, advisor = client(rain=True)
+    assert advisor is not None
+    assert advisor.rain is not None
+    body = c.get("/api/rain/nowcast", headers=AUTH).json()
+    assert body["message"] is None
+    advisor.rain.expires = NOW + timedelta(days=10)
+    body = c.get("/api/rain/nowcast", headers=AUTH).json()
+    assert body["radar"] is True
+    assert body["message"].startswith("Clé Météo-France à renouveler avant le 17/12/2026")

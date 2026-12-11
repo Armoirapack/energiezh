@@ -21,6 +21,7 @@ from fluzh.adapters.tic.simulator import Scenario, TicSimulatorSource
 from fluzh.adapters.velux.homekit import HomeKitCovers, aiohomekit_opener, read_pairing_file
 from fluzh.adapters.velux.simulator import SimulatedCovers
 from fluzh.adapters.weather.openmeteo import OpenMeteo, OpenMeteoIrradiance
+from fluzh.adapters.weather.piaf import PiafNowcast
 from fluzh.core.advisor import CoverAdvisor, SchoolCalendarService, WeatherService
 from fluzh.core.alerts import (
     AlertEngine,
@@ -115,6 +116,44 @@ def pairing_file(config: AppConfig) -> Path:
     return storage_path(config).parent / "velux" / "pairing.json"
 
 
+def meteofrance_key_file(config: AppConfig) -> Path:
+    """Clé du portail Météo-France, à côté de la base (PLU-01)."""
+    if config.meteofrance.key_file is not None:
+        return config.meteofrance.key_file
+    return storage_path(config).parent / "meteofrance.key"
+
+
+def build_rain(config: AppConfig) -> PiafNowcast | None:
+    """Pluie dans l'heure Météo-France (spec 011) ; ``None``, avec un message, sans clé.
+    La clé n'apparaît jamais dans les journaux (PLU-01)."""
+    path = meteofrance_key_file(config)
+    try:
+        key = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        log.info("Pluie dans l'heure désactivée : pas de clé Météo-France (%s absent)", path)
+        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        log.warning(
+            "Pluie dans l'heure désactivée : clé Météo-France illisible (%s : %s)",
+            path,
+            type(exc).__name__,
+        )
+        return None
+    try:
+        provider = PiafNowcast(key)
+    except ValueError as exc:
+        log.warning("Pluie dans l'heure désactivée : %s (%s)", exc, path)
+        return None
+    if provider.expires is None:
+        log.info("Pluie dans l'heure : clé Météo-France lue (date d'expiration inconnue)")
+    else:
+        log.info(
+            "Pluie dans l'heure : clé Météo-France lue, valable jusqu'au %s",
+            provider.expires.astimezone(config.tz).strftime("%d/%m/%Y"),
+        )
+    return provider
+
+
 def build_cover_driver(config: AppConfig) -> CoverDriver | None:
     """Volets (spec 007) ; ``None``, avec un message, s'ils ne sont pas utilisables (VLX-09)."""
     vc = config.velux
@@ -182,7 +221,9 @@ def build_runtime(
         names = (lambda cid, name: settings.cover(cid, name).name) if settings else None
         cover_service = CoverService(covers, bus, names=names)
         if settings is not None:
-            advisor = build_advisor(config, cover_service, settings, notifier=push)
+            advisor = build_advisor(
+                config, cover_service, settings, notifier=push, rain=build_rain(config)
+            )
     if advisor is not None:
         bus.add_listener(advisor.on_event)
         services.extend([advisor.weather, advisor.calendar, advisor])
@@ -228,9 +269,7 @@ def build_advisor(
     calendar = SchoolCalendarService(school or EducationCalendar(config.tz), store)
     nowcast = None
     if rain is not None:
-        nowcast = RainNowcastService(rain, store, loc.latitude, loc.longitude)
-    else:
-        log.info("Pluie dans l'heure désactivée : pas de clé Météo-France (spec 011)")
+        nowcast = RainNowcastService(rain, store, loc.latitude, loc.longitude, expires=rain.expires)
     return CoverAdvisor(
         covers,
         settings,

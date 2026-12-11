@@ -672,6 +672,13 @@ def create_app(
                 if latest
                 else "Radar Météo-France pas encore reçu : prévision Open-Meteo au quart d'heure."
             )
+        renew = advisor.rain.renew_by(now)
+        if renew is not None:
+            notice = (
+                f"Clé Météo-France à renouveler avant le "
+                f"{renew.astimezone(config.tz):%d/%m/%Y} (portail-api.meteofrance.fr)."
+            )
+            message = f"{message} {notice}" if message else notice
         return RainOut(
             enabled=True,
             message=message,

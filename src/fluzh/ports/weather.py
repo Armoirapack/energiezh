@@ -1,6 +1,7 @@
 """Ports « météo », « capteurs », « calendrier scolaire » (spec 009) et « pluie dans
 l'heure » (spec 011)."""
 
+from datetime import datetime
 from typing import Protocol
 
 from fluzh.domain.school import Holiday
@@ -35,6 +36,9 @@ class IrradianceProvider(Protocol):
 
 class RainNowcastProvider(Protocol):
     """Prévision immédiate de la pluie (spec 011) : dernière prévision PIAF de Météo-France
-    au point de grille le plus proche."""
+    au point de grille le plus proche. ``expires`` : fin de validité de la clé, si connue
+    (PLU-10)."""
+
+    expires: datetime | None
 
     async def fetch(self, latitude: float, longitude: float) -> RainNowcast: ...
