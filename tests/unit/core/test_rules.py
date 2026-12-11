@@ -35,6 +35,7 @@ from fluzh.domain.school import Holiday
 from fluzh.domain.weather import (
     DailyWeather,
     Forecast,
+    RainNowcast,
     SensorKind,
     SensorReading,
     SensorReadings,
@@ -103,8 +104,11 @@ class Sim:
         fc: Forecast | None,
         s: RuleSettings = S,
         sensors: SensorReadings | None = None,
+        nowcast: RainNowcast | None = None,
     ) -> Decision:
-        climate = assess_climate(t, PLACE, fc and replace(fc, fetched=t), s, sensors)
+        climate = assess_climate(
+            t, PLACE, fc and replace(fc, fetched=t), s, sensors, nowcast=nowcast
+        )
         d0 = t.astimezone(TZ).date()
         y, today, tomorrow = (
             schedule(d0 + timedelta(days=k), PLACE, s, self.profile, CAL) for k in (-1, 0, 1)
@@ -130,13 +134,19 @@ class Sim:
         *,
         manual: dict[datetime, int] | None = None,
         sensors: Callable[[datetime], SensorReadings] | None = None,
+        nowcast: Callable[[datetime], RainNowcast | None] | None = None,
         every: timedelta = timedelta(minutes=5),
     ) -> list[tuple[str, str, str]]:
         t = start
         while t < end:
             if manual and t in manual:
                 self.manual(t, manual[t])
-            self.step(t, fc, sensors=sensors(t) if sensors else None)
+            self.step(
+                t,
+                fc,
+                sensors=sensors(t) if sensors else None,
+                nowcast=nowcast(t) if nowcast else None,
+            )
             t += every
         return self.log
 

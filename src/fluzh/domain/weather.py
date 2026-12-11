@@ -101,3 +101,51 @@ class HourForecast:
 
     start: datetime
     watts: float
+
+
+# ---- pluie dans l'heure (spec 011) ---------------------------------------------------
+
+NOWCAST_STEP = timedelta(minutes=5)
+DRY_MM_H = 0.1  # en dessous : sec
+STRONG_MM_H = 7.5  # pluie forte
+
+
+def rain_level(mm_h: float, moderate: float = 2.5) -> str:
+    """Mot affiché, comme Météo-France ; « modérée » suit le seuil de la règle C3."""
+    if mm_h < DRY_MM_H:
+        return "sec"
+    if mm_h < moderate:
+        return "pluie faible"
+    if mm_h < max(STRONG_MM_H, moderate):
+        return "pluie modérée"
+    return "pluie forte"
+
+
+@dataclass(frozen=True, slots=True)
+class RainStep:
+    """Cinq minutes, de ``start`` (UTC) à ``start + 5 min`` ; pluie en mm/h."""
+
+    start: datetime
+    mm_h: float
+
+
+@dataclass(frozen=True, slots=True)
+class RainNowcast:
+    """Prévision immédiate de la pluie à la maison (PIAF de Météo-France, PLU-03).
+
+    ``run`` : heure de la prévision (UTC) ; ``steps`` : triés, par pas de 5 minutes.
+    """
+
+    run: datetime
+    fetched: datetime
+    steps: tuple[RainStep, ...]
+
+    def at(self, t: datetime) -> RainStep | None:
+        for s in self.steps:
+            if s.start <= t < s.start + NOWCAST_STEP:
+                return s
+        return None
+
+    def between(self, start: datetime, end: datetime) -> list[RainStep]:
+        """Pas de 5 minutes qui chevauchent [start, end)."""
+        return [s for s in self.steps if s.start < end and s.start + NOWCAST_STEP > start]

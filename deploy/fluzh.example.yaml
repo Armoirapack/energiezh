@@ -47,6 +47,12 @@ web:
 #   latitude: <latitude>     # ex. 48.12
 #   longitude: <longitude>   # ex. -3.45 (ouest : négatif)
 
+# Pluie dans l'heure (spec 011) : clé du portail des API de Météo-France, un secret rangé
+# dans le fichier meteofrance.key du dossier des données (droits 600), jamais ici.
+# Autre emplacement possible :
+# meteofrance:
+#   key_file: /data/meteofrance.key
+
 # Compteur Linky (sortie TIC)
 linky:
   source: simulator        # simulator (sans matériel) | serial (clé USB TIC)

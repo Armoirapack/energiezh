@@ -21,6 +21,7 @@ from fluzh.adapters.tic.simulator import Scenario, TicSimulatorSource
 from fluzh.adapters.velux.homekit import HomeKitCovers, aiohomekit_opener, read_pairing_file
 from fluzh.adapters.velux.simulator import SimulatedCovers
 from fluzh.adapters.weather.openmeteo import OpenMeteo, OpenMeteoIrradiance
+from fluzh.adapters.weather.piaf import PiafNowcast
 from fluzh.core.advisor import CoverAdvisor, SchoolCalendarService, WeatherService
 from fluzh.core.alerts import (
     AlertEngine,
@@ -40,6 +41,7 @@ from fluzh.core.covers import CoverService
 from fluzh.core.forecast import ProductionForecastService
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveState
+from fluzh.core.nowcast import RainNowcastService
 from fluzh.core.recorder import Recorder
 from fluzh.core.rules import Place
 from fluzh.core.runtime import Runtime, Service
@@ -51,7 +53,12 @@ from fluzh.ports.cover import CoverDriver
 from fluzh.ports.forecast import ForecastStore
 from fluzh.ports.notifier import Notifier
 from fluzh.ports.source import Source
-from fluzh.ports.weather import IrradianceProvider, SchoolCalendarProvider, WeatherProvider
+from fluzh.ports.weather import (
+    IrradianceProvider,
+    RainNowcastProvider,
+    SchoolCalendarProvider,
+    WeatherProvider,
+)
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +114,44 @@ def pairing_file(config: AppConfig) -> Path:
     if config.velux is not None and config.velux.pairing_file is not None:
         return config.velux.pairing_file
     return storage_path(config).parent / "velux" / "pairing.json"
+
+
+def meteofrance_key_file(config: AppConfig) -> Path:
+    """Clé du portail Météo-France, à côté de la base (PLU-01)."""
+    if config.meteofrance.key_file is not None:
+        return config.meteofrance.key_file
+    return storage_path(config).parent / "meteofrance.key"
+
+
+def build_rain(config: AppConfig) -> PiafNowcast | None:
+    """Pluie dans l'heure Météo-France (spec 011) ; ``None``, avec un message, sans clé.
+    La clé n'apparaît jamais dans les journaux (PLU-01)."""
+    path = meteofrance_key_file(config)
+    try:
+        key = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        log.info("Pluie dans l'heure désactivée : pas de clé Météo-France (%s absent)", path)
+        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        log.warning(
+            "Pluie dans l'heure désactivée : clé Météo-France illisible (%s : %s)",
+            path,
+            type(exc).__name__,
+        )
+        return None
+    try:
+        provider = PiafNowcast(key)
+    except ValueError as exc:
+        log.warning("Pluie dans l'heure désactivée : %s (%s)", exc, path)
+        return None
+    if provider.expires is None:
+        log.info("Pluie dans l'heure : clé Météo-France lue (date d'expiration inconnue)")
+    else:
+        log.info(
+            "Pluie dans l'heure : clé Météo-France lue, valable jusqu'au %s",
+            provider.expires.astimezone(config.tz).strftime("%d/%m/%Y"),
+        )
+    return provider
 
 
 def build_cover_driver(config: AppConfig) -> CoverDriver | None:
@@ -176,10 +221,14 @@ def build_runtime(
         names = (lambda cid, name: settings.cover(cid, name).name) if settings else None
         cover_service = CoverService(covers, bus, names=names)
         if settings is not None:
-            advisor = build_advisor(config, cover_service, settings, notifier=push)
+            advisor = build_advisor(
+                config, cover_service, settings, notifier=push, rain=build_rain(config)
+            )
     if advisor is not None:
         bus.add_listener(advisor.on_event)
         services.extend([advisor.weather, advisor.calendar, advisor])
+        if advisor.rain is not None:
+            services.append(advisor.rain)
     forecast = build_forecast(config, settings, history) if settings is not None else None
     if forecast is not None:
         services.append(forecast)
@@ -198,6 +247,7 @@ def build_advisor(
     weather: WeatherProvider | None = None,
     school: SchoolCalendarProvider | None = None,
     notifier: Notifier | None = None,
+    rain: RainNowcastProvider | None = None,
 ) -> CoverAdvisor | None:
     """Mode conseil des volets (spec 009) ; ``None``, avec un message, sans coordonnées."""
     if config.location is None:
@@ -217,6 +267,9 @@ def build_advisor(
         weather or OpenMeteo(config.timezone), store, loc.latitude, loc.longitude
     )
     calendar = SchoolCalendarService(school or EducationCalendar(config.tz), store)
+    nowcast = None
+    if rain is not None:
+        nowcast = RainNowcastService(rain, store, loc.latitude, loc.longitude, expires=rain.expires)
     return CoverAdvisor(
         covers,
         settings,
@@ -226,6 +279,7 @@ def build_advisor(
         Place(loc.latitude, loc.longitude, config.tz),
         production_source=DEYE if config.deye is not None else None,
         notifier=notifier,
+        rain=nowcast,
     )
 
 

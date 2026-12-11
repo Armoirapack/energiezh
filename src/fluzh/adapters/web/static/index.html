@@ -72,6 +72,11 @@
         <h2>Volets</h2>
         <button id="covers-close-all" class="btn" type="button">Tout fermer</button>
       </header>
+      <div id="rain" class="rain" hidden>
+        <p class="rain__summary"><span id="rain-summary"></span> <small id="rain-source" class="rain__source"></small></p>
+        <ol id="rain-strip" class="rain__strip"></ol>
+        <p id="rain-msg" class="rain__msg"></p>
+      </div>
       <ul id="covers-list" class="covers__list"></ul>
       <p id="covers-msg" class="covers__msg" role="status"></p>
       <p class="covers__links"><a href="/volets/journal">Journal des volets</a></p>
@@ -91,6 +96,7 @@
   </footer>
   <script src="/static/session.js" defer></script>
   <script src="/static/covers.js" defer></script>
+  <script src="/static/rain.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/alerts.js" defer></script>
 </body>

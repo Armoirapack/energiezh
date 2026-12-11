@@ -13,6 +13,7 @@ from fluzh.adapters.velux.simulator import SimulatedCovers
 from fluzh.bootstrap import (
     ENV_DATA_DIR,
     backup_dir,
+    build_advisor,
     build_alerts,
     build_cover_driver,
     build_push,
@@ -24,6 +25,7 @@ from fluzh.bootstrap import (
     vapid_dir,
 )
 from fluzh.core.alerts import AlertService
+from fluzh.core.bus import EventBus
 from fluzh.core.config import (
     AppConfig,
     DeyeConfig,
@@ -34,7 +36,10 @@ from fluzh.core.config import (
     VeluxConfig,
     WebPushConfig,
 )
+from fluzh.core.covers import CoverService
 from fluzh.core.live import LiveState
+from tests.conftest import NOW
+from tests.unit.core.test_nowcast import Clock, FakePiaf
 
 DEYE = DeyeConfig(host="192.0.2.10", logger_serial=1234567890, poll_interval_s=120)
 
@@ -319,3 +324,22 @@ def test_previsions_selon_les_coordonnees(tmp_path: Path, caplog: pytest.LogCapt
     assert runtime.forecast is not None
     assert runtime.forecast._history is history
     assert "previsions" in [s.name for s in runtime.services]
+
+
+@pytest.mark.spec("PLU-01")
+def test_pluie_dans_l_heure_selon_la_cle(tmp_path: Path) -> None:
+
+    config = AppConfig(
+        storage=StorageConfig(path=tmp_path / "fluzh.sqlite"),
+        velux=VeluxConfig(mode="simulator"),
+        location=LocationConfig(latitude=48.85, longitude=2.35),
+    )
+    settings = build_settings(config)
+    covers = CoverService(build_cover_driver(config), EventBus())  # type: ignore[arg-type]
+    advisor = build_advisor(config, covers, settings)
+    assert advisor is not None
+    assert advisor.rain is None
+    piaf = FakePiaf(Clock(NOW))
+    advisor = build_advisor(config, covers, settings, rain=piaf)
+    assert advisor is not None
+    assert advisor.rain is not None

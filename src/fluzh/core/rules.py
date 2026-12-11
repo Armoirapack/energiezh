@@ -16,13 +16,16 @@ from fluzh.core import sun
 from fluzh.core.calendar import DayInfo, SchoolCalendar, day_info
 from fluzh.domain.weather import (
     HEAVY_RAIN_CODES,
+    NOWCAST_STEP,
     SLOT,
     SNOW_CODES,
     STORM_CODES,
     Forecast,
+    RainNowcast,
     SensorKind,
     SensorReadings,
     WeatherSlot,
+    rain_level,
 )
 
 WEATHER_MAX_AGE = timedelta(hours=3)  # CSL-04
@@ -123,6 +126,31 @@ def _heavy(slot: WeatherSlot, threshold: float) -> bool:
     return slot.rain_mm_h >= threshold or slot.code in HEAVY_RAIN_CODES
 
 
+RADAR = "radar Météo-France"
+
+
+def _nowcast_rain(
+    now: datetime, nowcast: RainNowcast, s: RuleSettings, tz: ZoneInfo
+) -> tuple[str | None, datetime | None]:
+    """C3 d'après la pluie dans l'heure (PLU-05) : en cours, puis prévue dans les 60
+    minutes ; rend aussi la fin de la dernière pluie forte passée."""
+    current = nowcast.at(now)
+    past = [
+        x
+        for x in nowcast.between(now - s.rain_delay, now)
+        if x.start + NOWCAST_STEP <= now and x.mm_h >= s.rain_mm_h
+    ]
+    last_end = past[-1].start + NOWCAST_STEP if past else None
+    if current is not None and current.mm_h >= s.rain_mm_h:
+        level = rain_level(current.mm_h, s.rain_mm_h)
+        return f"{level} en cours ({current.mm_h:.1f} mm/h, {RADAR})", last_end
+    for x in nowcast.between(now + _EDGE, now + RAIN_LOOKAHEAD + _EDGE):
+        if x.start > now and x.mm_h >= s.rain_mm_h:
+            level = rain_level(x.mm_h, s.rain_mm_h)
+            return f"{level} prévue à {hm(x.start, tz)} ({RADAR})", last_end
+    return None, last_end
+
+
 def assess_climate(
     now: datetime,
     place: Place,
@@ -131,12 +159,15 @@ def assess_climate(
     sensors: SensorReadings | None = None,
     last_sensor_rain: datetime | None = None,
     pv_w: float | None = None,
+    nowcast: RainNowcast | None = None,
 ) -> Climate:
     """Évalue C1 à C4. Météo absente ou trop ancienne : aucune règle climat (CSL-04).
 
     ``pv_w`` : production moyenne des panneaux sur 15 minutes (au sol, orientés
     comme les Velux), ``None`` sans mesure récente.
     Ensoleillement : capteur, sinon panneaux, sinon prévision.
+    ``nowcast`` : pluie dans l'heure de Météo-France, à jour (spec 011) ; pour la pluie
+    (C3), elle passe avant Open-Meteo, après un capteur.
     """
     tz = place.tz
     if forecast is None:
@@ -176,13 +207,15 @@ def assess_climate(
         if sensor_rain >= s.rain_mm_h:
             rain = f"pluie de {sensor_rain:.1f} mm/h (capteur)"
         last_heavy_end = last_sensor_rain
+    elif nowcast is not None:
+        rain, last_heavy_end = _nowcast_rain(now, nowcast, s, tz)
     else:
         if slot is not None and _heavy(slot, s.rain_mm_h):
             rain = f"pluie de {slot.rain_mm_h:.1f} mm/h"
         past = [x for x in forecast.between(now - s.rain_delay, now) if x.start + SLOT <= now]
         heavy_past = [x for x in past if _heavy(x, s.rain_mm_h)]
         last_heavy_end = heavy_past[-1].start + SLOT if heavy_past else None
-    if rain is None:
+    if rain is None and nowcast is None:
         for x in forecast.between(now + _EDGE, now + RAIN_LOOKAHEAD + _EDGE):
             if x.start > now and _heavy(x, s.rain_mm_h):
                 rain = f"pluie de {x.rain_mm_h:.1f} mm/h prévue à {hm(x.start, tz)}"
