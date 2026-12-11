@@ -4,8 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Non publié]
 
+## [0.14.0] - 2026-12-11
+
 ### Ajouté
-- **Pluie dans l'heure (spec 011, étape 1)** : la règle de pluie des volets (C3) peut s'appuyer sur la prévision immédiate de Météo-France, par pas de 5 minutes, avant Open-Meteo ; repli automatique sur Open-Meteo si elle a plus de 20 minutes, noté dans le journal. Ligne « pluie dans l'heure » et frise de 12 cases sur l'accueil, API `GET /api/rain/nowcast`. Connexion à Météo-France (étape 2) : API PIAF du portail des API, un point de grille et une requête par pas de 5 minutes (+5 à +85 minutes, au plus 19 requêtes toutes les 5 minutes), réponse lue en texte, sans nouvelle bibliothèque. La clé est lue dans le fichier `meteofrance.key` du dossier des données (voir le guide de déploiement, §17) ; sans ce fichier, rien ne change. Rappel sur l'accueil un mois avant l'expiration de la clé.
+- **Pluie dans l'heure de Météo-France (spec 011)** : la règle de pluie des volets (C3) peut s'appuyer sur la prévision immédiate de Météo-France, par pas de 5 minutes, avant Open-Meteo ; repli automatique sur Open-Meteo si elle a plus de 20 minutes, noté dans le journal. Ligne « pluie dans l'heure » et frise de 12 cases sur l'accueil, API `GET /api/rain/nowcast`. Connexion à Météo-France (étape 2) : API PIAF du portail des API, un point de grille et une requête par pas de 5 minutes (+5 à +85 minutes, au plus 19 requêtes toutes les 5 minutes), réponse lue en texte, sans nouvelle bibliothèque. La clé est lue dans le fichier `meteofrance.key` du dossier des données (voir le guide de déploiement, §17) ; sans ce fichier, rien ne change. Rappel sur l'accueil un mois avant l'expiration de la clé.
 
 ## [0.13.0] - 2026-12-11
 

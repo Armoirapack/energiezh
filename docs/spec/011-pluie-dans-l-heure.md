@@ -2,7 +2,7 @@
 
 | Statut | Mise à jour | Version cible |
 |---|---|---|
-| Acceptée, en cours (étapes 0 et 1 réalisées, étape 2 codée) | 2026-12-11 | 0.14.0 |
+| Acceptée, réalisée (mise en service le 2026-12-11) | 2026-12-11 | 0.14.0 |
 
 Complète la règle de pluie C3 du [mode conseil des volets](009-volets-mode-conseil.md) après le [mode actif volet par volet](012-volets-mode-actif.md) (0.13.0). Prérequis : [spec 009](009-volets-mode-conseil.md) (coordonnées de la maison, météo Open-Meteo, règle C3), [spec 008](008-reglages.md) (réglages).
 
