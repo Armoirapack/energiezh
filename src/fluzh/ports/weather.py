@@ -1,9 +1,10 @@
-"""Ports « météo », « capteurs » et « calendrier scolaire » (spec 009)."""
+"""Ports « météo », « capteurs », « calendrier scolaire » (spec 009) et « pluie dans
+l'heure » (spec 011)."""
 
 from typing import Protocol
 
 from fluzh.domain.school import Holiday
-from fluzh.domain.weather import Forecast, Irradiance, SensorReadings
+from fluzh.domain.weather import Forecast, Irradiance, RainNowcast, SensorReadings
 
 
 class WeatherUnavailableError(Exception):
@@ -30,3 +31,10 @@ class IrradianceProvider(Protocol):
     async def fetch(
         self, latitude: float, longitude: float, tilt: int, azimuth: int
     ) -> Irradiance: ...
+
+
+class RainNowcastProvider(Protocol):
+    """Prévision immédiate de la pluie (spec 011) : dernière prévision PIAF de Météo-France
+    au point de grille le plus proche."""
+
+    async def fetch(self, latitude: float, longitude: float) -> RainNowcast: ...

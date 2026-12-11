@@ -19,6 +19,7 @@ from typing import Any
 
 from fluzh.core.calendar import SchoolCalendar
 from fluzh.core.covers import CoverService, UnknownCoverError
+from fluzh.core.nowcast import RainNowcastService
 from fluzh.core.rules import (
     Action,
     CoverInput,
@@ -32,6 +33,7 @@ from fluzh.core.rules import (
     assess_climate,
     count_move,
     decide,
+    hm,
     manual_move,
     next_planned,
     schedule,
@@ -316,8 +318,10 @@ class CoverAdvisor:
         startup_wait_s: float = 30.0,
         production_source: str | None = None,
         notifier: Notifier | None = None,
+        rain: RainNowcastService | None = None,
     ) -> None:
         self._covers = covers
+        self.rain = rain  # pluie dans l'heure (spec 011), None sans clé Météo-France
         self._settings = settings
         self.weather = weather
         self.calendar = calendar
@@ -431,6 +435,7 @@ class CoverAdvisor:
         rain = readings.fresh(SensorKind.RAIN, now, timedelta(minutes=15))
         if rain is not None and rain >= s.rain_mm_h:
             self._last_sensor_rain = now
+        nowcast = self.rain.current(now) if self.rain is not None else None
         climate = assess_climate(
             now,
             self.place,
@@ -439,6 +444,7 @@ class CoverAdvisor:
             readings,
             self._last_sensor_rain,
             self.panels.average(now),
+            nowcast,
         )
         cal = self.calendar.calendar
         today = now.astimezone(tz).date()
@@ -454,6 +460,10 @@ class CoverAdvisor:
         notes = []
         if not climate.known:
             notes.append(f"{climate.note} : aucune règle climat")
+        elif self.rain is not None and nowcast is None:
+            latest = self.rain.latest
+            since = f"depuis {hm(latest.run, tz)}" if latest else "pas encore reçue"
+            notes.append(f"pluie dans l'heure Météo-France {since} : pluie d'après Open-Meteo")
         if "vacances" in s.no_school and not cal.knows(today):
             notes.append("calendrier scolaire inconnu : jour compté sans école (T4)")
         self._note(now, " ; ".join(notes), "info")
@@ -615,7 +625,8 @@ class CoverAdvisor:
         }
 
     def ready(self) -> bool:
-        return self.weather.forecast is not None and self.calendar.fetched is not None
+        rain_ok = self.rain is None or self.rain.latest is not None
+        return self.weather.forecast is not None and self.calendar.fetched is not None and rain_ok
 
     async def run(self) -> None:
         # Premier démarrage : laisser à la météo et au calendrier le temps d'arriver,

@@ -42,6 +42,7 @@ from fluzh.core.covers import CoverService, UnknownCoverError
 from fluzh.core.forecast import ProductionForecastService, panel_curves
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveSnapshot
+from fluzh.core.nowcast import SOURCE_PIAF, rain_hour
 from fluzh.core.runtime import Runtime
 from fluzh.core.settings import CoverSettings, SettingDef, SettingsError, SettingsService
 from fluzh.core.stats import EnergyBalance, Period
@@ -49,6 +50,7 @@ from fluzh.core.tariffs import Money, Tariffs
 from fluzh.domain.clock import Clock, utcnow
 from fluzh.domain.cover import CoverState
 from fluzh.domain.notification import Notification, Priority
+from fluzh.domain.weather import rain_level
 from fluzh.ports.cover import CoverUnavailableError
 from fluzh.ports.push import PushSubscription
 
@@ -416,6 +418,24 @@ class PanelCurveOut(BaseModel):
     points: list[PanelPointOut]
 
 
+class RainStepOut(BaseModel):
+    start: datetime
+    mm_h: float
+    level: str  # sec, pluie faible, pluie modérée, pluie forte
+
+
+class RainOut(BaseModel):
+    """Pluie dans l'heure (spec 011, PLU-06) ; ``radar`` faux : repli sur Open-Meteo."""
+
+    enabled: bool
+    message: str | None = None
+    summary: str | None = None
+    source: str | None = None
+    radar: bool = False
+    run: datetime | None = None
+    steps: list[RainStepOut] = []
+
+
 FORECAST_OFF = (
     "Prévisions désactivées : coordonnées de la maison absentes (section location de fluzh.yaml)."
 )
@@ -625,6 +645,45 @@ def create_app(
                     applied=r.applied,
                 )
                 for r in advisor.journal(start, end, cover)
+            ],
+        )
+
+    @app.get("/api/rain/nowcast", response_model=RainOut, tags=["volets"])
+    def api_rain_nowcast() -> RainOut:
+        """Pluie dans l'heure, par pas de 5 minutes (PLU-06)."""
+        advisor = runtime.advisor
+        if advisor is None:
+            return RainOut(enabled=False, message="Coordonnées de la maison absentes.")
+        if advisor.rain is None:
+            return RainOut(
+                enabled=False, message="Pluie dans l'heure désactivée : pas de clé Météo-France."
+            )
+        now = clock()
+        moderate = float(settings.get("climat.pluie_seuil")) if settings else 2.5  # type: ignore[arg-type]
+        hour = rain_hour(
+            now, advisor.rain.current(now), advisor.weather.forecast, config.tz, moderate
+        )
+        radar = hour.source == SOURCE_PIAF
+        message = None
+        if not radar:
+            latest = advisor.rain.latest
+            message = (
+                "Radar Météo-France indisponible : prévision Open-Meteo au quart d'heure."
+                if latest
+                else "Radar Météo-France pas encore reçu : prévision Open-Meteo au quart d'heure."
+            )
+        return RainOut(
+            enabled=True,
+            message=message,
+            summary=hour.summary,
+            source=hour.source,
+            radar=radar,
+            run=hour.run,
+            steps=[
+                RainStepOut(
+                    start=s.start, mm_h=round(s.mm_h, 1), level=rain_level(s.mm_h, moderate)
+                )
+                for s in hour.steps
             ],
         )
 

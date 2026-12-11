@@ -237,3 +237,16 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .chart .s-house { stroke: var(--house); fill: var(--house); }
 .key--house { background: var(--house); }
 .key--dashed { background: repeating-linear-gradient(90deg, var(--series-production) 0 4px, transparent 4px 6px); }
+
+/* Pluie dans l'heure (spec 011) : une seule teinte, du clair au foncé */
+.rain { margin: 0 0 12px; }
+.rain[hidden] { display: none; }
+.rain__summary { margin: 0 0 6px; font-weight: 600; }
+.rain__source { font-weight: 400; color: var(--muted); font-size: .8rem; }
+.rain__strip { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.rain__step { height: 14px; border-radius: 3px; background: var(--grey-bg); }
+.rain__step--light { background: #9cc5f2; }
+.rain__step--moderate { background: #3f86d8; }
+.rain__step--heavy { background: #1c4f96; }
+.rain__msg { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+.rain__msg:empty { display: none; }

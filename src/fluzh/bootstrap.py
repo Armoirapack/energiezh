@@ -40,6 +40,7 @@ from fluzh.core.covers import CoverService
 from fluzh.core.forecast import ProductionForecastService
 from fluzh.core.history import HistoryService
 from fluzh.core.live import LiveState
+from fluzh.core.nowcast import RainNowcastService
 from fluzh.core.recorder import Recorder
 from fluzh.core.rules import Place
 from fluzh.core.runtime import Runtime, Service
@@ -51,7 +52,12 @@ from fluzh.ports.cover import CoverDriver
 from fluzh.ports.forecast import ForecastStore
 from fluzh.ports.notifier import Notifier
 from fluzh.ports.source import Source
-from fluzh.ports.weather import IrradianceProvider, SchoolCalendarProvider, WeatherProvider
+from fluzh.ports.weather import (
+    IrradianceProvider,
+    RainNowcastProvider,
+    SchoolCalendarProvider,
+    WeatherProvider,
+)
 
 log = logging.getLogger(__name__)
 
@@ -180,6 +186,8 @@ def build_runtime(
     if advisor is not None:
         bus.add_listener(advisor.on_event)
         services.extend([advisor.weather, advisor.calendar, advisor])
+        if advisor.rain is not None:
+            services.append(advisor.rain)
     forecast = build_forecast(config, settings, history) if settings is not None else None
     if forecast is not None:
         services.append(forecast)
@@ -198,6 +206,7 @@ def build_advisor(
     weather: WeatherProvider | None = None,
     school: SchoolCalendarProvider | None = None,
     notifier: Notifier | None = None,
+    rain: RainNowcastProvider | None = None,
 ) -> CoverAdvisor | None:
     """Mode conseil des volets (spec 009) ; ``None``, avec un message, sans coordonnées."""
     if config.location is None:
@@ -217,6 +226,11 @@ def build_advisor(
         weather or OpenMeteo(config.timezone), store, loc.latitude, loc.longitude
     )
     calendar = SchoolCalendarService(school or EducationCalendar(config.tz), store)
+    nowcast = None
+    if rain is not None:
+        nowcast = RainNowcastService(rain, store, loc.latitude, loc.longitude)
+    else:
+        log.info("Pluie dans l'heure désactivée : pas de clé Météo-France (spec 011)")
     return CoverAdvisor(
         covers,
         settings,
@@ -226,6 +240,7 @@ def build_advisor(
         Place(loc.latitude, loc.longitude, config.tz),
         production_source=DEYE if config.deye is not None else None,
         notifier=notifier,
+        rain=nowcast,
     )
 
 

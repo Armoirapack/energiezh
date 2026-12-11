@@ -1,6 +1,8 @@
 """Mode conseil dans l'application protégée (spec 009, CSL-13)."""
 
 import asyncio
+from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +17,7 @@ from fluzh.core.bus import EventBus
 from fluzh.core.config import AppConfig, AuthConfig
 from fluzh.core.covers import CoverService
 from fluzh.core.live import LiveState
+from fluzh.core.nowcast import RainNowcastService
 from fluzh.core.rules import Place
 from fluzh.core.runtime import Runtime
 from fluzh.core.settings import SettingsService, catalog
@@ -22,6 +25,7 @@ from tests.access import ALLOWED, AUD, TEAM, FakeJwks, token
 from tests.conftest import NOW, fixed_clock
 from tests.integration.test_access import Idle
 from tests.unit.core.test_advisor import NOEL, Clock, FakeSchool, FakeWeather
+from tests.unit.core.test_nowcast import FakePiaf
 
 CONFIG = AppConfig(
     auth=AuthConfig(
@@ -31,7 +35,7 @@ CONFIG = AppConfig(
 AUTH = {"Cf-Access-Jwt-Assertion": token("alice@exemple.fr")}
 
 
-def client(with_advisor: bool = True) -> tuple[TestClient, CoverAdvisor | None]:
+def client(with_advisor: bool = True, rain: bool = False) -> tuple[TestClient, CoverAdvisor | None]:
     sim = SimulatedCovers({"SIM-1": "Bureau"}, count=2, tick_s=3600)
     bus = EventBus()
     covers = CoverService(sim, bus, retry_delay_s=0)
@@ -45,7 +49,15 @@ def client(with_advisor: bool = True) -> tuple[TestClient, CoverAdvisor | None]:
         school = SchoolCalendarService(FakeSchool([NOEL]), store, clock=clock)
         asyncio.run(school.refresh())
         place = Place(48.85, 2.35, CONFIG.tz)
-        advisor = CoverAdvisor(covers, settings, weather, school, store, place, clock=clock)
+        nowcast = None
+        if rain:
+            piaf = FakePiaf(clock)
+            piaf.rain = {(15, 50): 1.0, (16, 0): 4.0}
+            nowcast = RainNowcastService(piaf, store, 48.85, 2.35, clock=clock)
+            asyncio.run(nowcast.refresh())
+        advisor = CoverAdvisor(
+            covers, settings, weather, school, store, place, clock=clock, rain=nowcast
+        )
         advisor.tick()
     runtime = Runtime([Idle()], LiveState(), bus, covers=covers, advisor=advisor)
     verifier = CloudflareAccessVerifier(TEAM, AUD, ALLOWED, jwks=FakeJwks())
@@ -135,3 +147,44 @@ def test_mode_actif_interrupteur_et_accueil() -> None:
     assert second["done"] is None
     history = c.get("/api/settings/history", headers=AUTH).json()
     assert history[0]["label"] == "Volet « Bureau » : automatique"
+
+
+@pytest.mark.spec("PLU-06")
+def test_pluie_dans_l_heure_sur_l_accueil() -> None:
+    c, _ = client(rain=True)  # 15 h 41 à Paris
+    body = c.get("/api/rain/nowcast", headers=AUTH).json()
+    assert body["enabled"] is True
+    assert body["radar"] is True
+    assert body["source"] == "Météo-France"
+    assert body["summary"] == "Pluie faible à 15 h 50, pluie modérée à 16 h 00"
+    assert len(body["steps"]) == 12
+    assert body["steps"][2]["level"] == "pluie faible"
+    assert c.get("/", headers=AUTH).text.count("/static/rain.js") == 1
+
+
+@pytest.mark.spec("PLU-01")
+def test_sans_cle_meteo_france() -> None:
+    c, _ = client()
+    body = c.get("/api/rain/nowcast", headers=AUTH).json()
+    assert body["enabled"] is False
+    assert "pas de clé Météo-France" in body["message"]
+    off, _ = client(with_advisor=False)
+    assert off.get("/api/rain/nowcast", headers=AUTH).json()["enabled"] is False
+
+
+@pytest.mark.spec("PLU-04")
+def test_radar_perime_repli_sur_open_meteo_note_au_journal() -> None:
+    c, advisor = client(rain=True)
+    assert advisor is not None
+    assert advisor.rain is not None
+    latest = advisor.rain.latest
+    assert latest is not None
+    advisor.rain.latest = replace(latest, run=latest.run - timedelta(minutes=30))
+    body = c.get("/api/rain/nowcast", headers=AUTH).json()
+    assert body["radar"] is False
+    assert body["source"] == "Open-Meteo"
+    assert "Radar Météo-France indisponible" in body["message"]
+    advisor.tick()
+    assert "pluie dans l'heure Météo-France depuis 15 h 00 : pluie d'après Open-Meteo" in (
+        advisor.note
+    )
